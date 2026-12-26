@@ -1,0 +1,206 @@
+package ru.hw3.mirpaywallet;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.CountDownTimer;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.WindowManager;
+import android.view.animation.LinearInterpolator;
+import android.widget.Toast;
+
+public final class MainActivity extends Activity implements WalletView.Listener {
+    private Prefs prefs;
+    private WalletView walletView;
+    private CountDownTimer timer;
+    private ValueAnimator pulseAnimator;
+    private MirPayHelper.Status currentStatus = MirPayHelper.Status.READY;
+    private long totalMs;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = new Prefs(this);
+
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        applyBrightness();
+
+        walletView = new WalletView(this);
+        walletView.setListener(this);
+        setContentView(walletView);
+
+        pulseAnimator = ValueAnimator.ofFloat(0f, 1f);
+        pulseAnimator.setDuration(1800);
+        pulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        pulseAnimator.setInterpolator(new LinearInterpolator());
+        pulseAnimator.addUpdateListener(anim -> walletView.setPulsePhase((Float) anim.getAnimatedValue()));
+
+        vibrateShort(35);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyBrightness();
+        walletView.setTheme(prefs.getTheme());
+        refreshStatus();
+        startCountdown();
+        if (pulseAnimator != null && !pulseAnimator.isRunning()) {
+            pulseAnimator.start();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopCountdown();
+        if (pulseAnimator != null && pulseAnimator.isRunning()) {
+            pulseAnimator.cancel();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopCountdown();
+        if (pulseAnimator != null) {
+            pulseAnimator.cancel();
+        }
+        super.onDestroy();
+    }
+
+    private void applyBrightness() {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = prefs.isBoostBrightness() ? 0.9f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(lp);
+    }
+
+    private void refreshStatus() {
+        currentStatus = MirPayHelper.getStatus(this);
+        walletView.setStatus(currentStatus, prefs.isDpiModified());
+    }
+
+    private void startCountdown() {
+        stopCountdown();
+        int seconds = prefs.getTimerSeconds();
+        totalMs = seconds * 1000L;
+        walletView.setTimerState(1f, seconds);
+
+        timer = new CountDownTimer(totalMs, 100L) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                float p = (float) millisUntilFinished / (float) totalMs;
+                int sec = (int) Math.ceil(millisUntilFinished / 1000.0);
+                walletView.setTimerState(p, sec);
+            }
+
+            @Override
+            public void onFinish() {
+                walletView.setTimerState(0f, 0);
+                vibrateDouble();
+                finish();
+            }
+        }.start();
+    }
+
+    private void stopCountdown() {
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
+    }
+
+    @Override
+    public void onCardTap() {
+        vibrateShort(25);
+        startCountdown();
+        Toast.makeText(this, "Таймер обновлён", Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onStatusTap() {
+        vibrateShort(25);
+        if (prefs.isDpiModified()) {
+            DpiHelper.Result res = DpiHelper.resetDpi(this);
+            if (res.ok) {
+                prefs.setDpiModified(false);
+                refreshStatus();
+            }
+            Toast.makeText(this, res.message, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        switch (currentStatus) {
+            case NOT_DEFAULT_PAYMENT:
+                if (MirPayHelper.requestSetDefaultPayment(this)) {
+                    walletView.postDelayed(this::refreshStatus, 200L);
+                }
+                break;
+            case NFC_DISABLED:
+                MirPayHelper.openNfcPaymentSettings(this);
+                break;
+            case NOT_INSTALLED:
+                stopCountdown();
+                startActivity(new Intent(this, SettingsActivity.class));
+                Toast.makeText(this, "Нажмите «Установить Mir Pay»", Toast.LENGTH_SHORT).show();
+                break;
+            case READY:
+                Toast.makeText(this, "Mir Pay готов к оплате по NFC", Toast.LENGTH_SHORT).show();
+                break;
+            default:
+                MirPayHelper.openNfcPaymentSettings(this);
+                break;
+        }
+    }
+
+    @Override
+    public void onSettingsTap() {
+        vibrateShort(25);
+        stopCountdown();
+        startActivity(new Intent(this, SettingsActivity.class));
+    }
+
+    @Override
+    public void onOpenMirPayTap() {
+        vibrateShort(25);
+        stopCountdown();
+        DpiHelper.Result res = DpiHelper.setDpi(this, 200);
+        if (res.ok) {
+            prefs.setDpiModified(true);
+            refreshStatus();
+            walletView.postDelayed(() -> MirPayHelper.launchMirPay(MainActivity.this), 150L);
+        } else {
+            Toast.makeText(this, res.message, Toast.LENGTH_SHORT).show();
+            MirPayHelper.launchMirPay(this);
+        }
+    }
+
+    @Override
+    public void onSwipeClose() {
+        vibrateShort(20);
+        finish();
+    }
+
+    private void vibrateShort(long ms) {
+        if (!prefs.isVibrateEnabled()) return;
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) {
+                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void vibrateDouble() {
+        if (!prefs.isVibrateEnabled()) return;
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) {
+                v.vibrate(VibrationEffect.createWaveform(new long[]{0, 40, 70, 40}, -1));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+}
