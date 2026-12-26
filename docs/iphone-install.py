@@ -101,19 +101,33 @@ def _gen_rsa_2048() -> dict:
 
 
 def load_or_create_rsa_key() -> dict:
-    key_path = os.path.expanduser("~/.m_wallet_adbkey.json")
-    if os.path.exists(key_path):
-        try:
-            with open(key_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if all(k in data for k in ("n", "e", "d")) and int(data["n"]).bit_length() == 2048:
-                return {"n": int(data["n"]), "e": int(data["e"]), "d": int(data["d"])}
-        except Exception:
-            pass
+    # On iOS a-Shell, ~ (app container root) is read-only; ~/Documents and cwd are writable.
+    candidates = [
+        os.path.expanduser("~/Documents/.m_wallet_adbkey.json"),
+        os.path.abspath(".m_wallet_adbkey.json"),
+        os.path.expanduser("~/.m_wallet_adbkey.json"),
+    ]
+    for key_path in candidates:
+        if os.path.exists(key_path):
+            try:
+                with open(key_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if all(k in data for k in ("n", "e", "d")) and int(data["n"]).bit_length() == 2048:
+                    return {"n": int(data["n"]), "e": int(data["e"]), "d": int(data["d"])}
+            except Exception:
+                pass
     key = _gen_rsa_2048()
-    fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(key, f)
+    for key_path in candidates:
+        try:
+            parent = os.path.dirname(key_path)
+            if parent and not os.path.isdir(parent):
+                continue
+            fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(key, f)
+            break
+        except OSError:
+            continue
     return key
 
 
