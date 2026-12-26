@@ -113,13 +113,14 @@ public final class MainActivity extends Activity {
 
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabHuawei = makeTab("Huawei Watch 3 / 4\nHarmonyOS");
-        tabWear = makeTab("Wear OS 2 / 3\nОтладка IP:5555");
+        tabs.setLayoutParams(matchWrap());
+        tabHuawei = makeTab("Huawei Watch 3/4\nHarmonyOS");
+        tabWear = makeTab("Wear OS 2/3\nОтладка IP:5555");
         tabHuawei.setOnClickListener(v -> setMode(false));
         tabWear.setOnClickListener(v -> setMode(true));
-        LinearLayout.LayoutParams t1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams t1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         t1.rightMargin = dp(6);
-        LinearLayout.LayoutParams t2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams t2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         t2.leftMargin = dp(6);
         tabs.addView(tabHuawei, t1);
         tabs.addView(tabWear, t2);
@@ -216,7 +217,7 @@ public final class MainActivity extends Activity {
         logScroll.setLayoutParams(logLp);
 
         logView = new TextView(this);
-        logView.setText("Подключите часы к той же Wi-Fi сети (или точке доступа), включите «Отладку по Wi-Fi» и нажмите «🔍 Найти».");
+        logView.setText("Выключите VPN на телефоне, держите экран часов включённым, включите «Отладку по Wi-Fi» и нажмите «🔍 Найти».");
         logView.setTextColor(0xFFCBE0F5);
         logView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         logView.setTypeface(Typeface.MONOSPACE);
@@ -556,9 +557,11 @@ public final class MainActivity extends Activity {
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setPadding(dp(12), dp(12), dp(12), dp(12));
+        tv.setGravity(Gravity.CENTER_VERTICAL);
+        tv.setLineSpacing(dp(2), 1f);
+        tv.setPadding(dp(11), dp(11), dp(11), dp(11));
         return tv;
     }
 
