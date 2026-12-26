@@ -39,7 +39,9 @@ public final class WalletView extends View {
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cardSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint cardBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint watermarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint chipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint chipLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -88,6 +90,9 @@ public final class WalletView extends View {
 
         btnStrokePaint.setStyle(Paint.Style.STROKE);
         btnStrokePaint.setColor(0x33FFFFFF);
+
+        watermarkPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        watermarkPaint.setTextAlign(Paint.Align.RIGHT);
     }
 
     public void setListener(Listener listener) {
@@ -148,6 +153,9 @@ public final class WalletView extends View {
             cardPaint.setShader(new LinearGradient(
                     cx - cw * 0.5f, cTop, cx + cw * 0.5f, cTop + ch,
                     theme.colorStart, theme.colorEnd, Shader.TileMode.CLAMP));
+            cardSheenPaint.setShader(new RadialGradient(
+                    cx + cw * 0.32f, cTop + ch * 0.22f, cw * 0.62f,
+                    theme.sheenColor, Color.TRANSPARENT, Shader.TileMode.CLAMP));
         }
         c.drawCircle(cx, cy, size * 0.48f, bgGlowPaint);
 
@@ -235,6 +243,14 @@ public final class WalletView extends View {
         cardRect.set(cx - cardW * 0.5f, cardTop, cx + cardW * 0.5f, cardTop + cardH);
         float cardCorner = size * 0.045f;
         c.drawRoundRect(cardRect, cardCorner, cardCorner, cardPaint);
+        c.drawRoundRect(cardRect, cardCorner, cardCorner, cardSheenPaint);
+
+        // Optional subtle brand watermark glyph inside card
+        if (theme.watermark != null && !theme.watermark.isEmpty()) {
+            watermarkPaint.setTextSize(cardH * 0.72f);
+            watermarkPaint.setColor(theme.darkText ? 0x16000000 : 0x16FFFFFF);
+            c.drawText(theme.watermark, cardRect.right - cardW * 0.08f, cardRect.bottom - cardH * 0.22f, watermarkPaint);
+        }
 
         // Signature bank accent stripe along top-left edge of card
         pillPaint.setColor(theme.stripeColor);
@@ -247,17 +263,24 @@ public final class WalletView extends View {
                 barH * 0.5f, barH * 0.5f, pillPaint);
 
         cardBorderPaint.setStrokeWidth(size * 0.006f);
+        cardBorderPaint.setColor(theme.darkText ? 0x33000000 : 0x44FFFFFF);
         c.drawRoundRect(cardRect, cardCorner, cardCorner, cardBorderPaint);
+
+        int mainFg = theme.darkText ? 0xFF141518 : Color.WHITE;
+        int subFg = theme.darkText ? 0xB8141518 : 0xCCFFFFFF;
+        int mirFg = theme.darkText ? 0xE6141518 : 0xEEFFFFFF;
+        int waveRgb = theme.darkText ? 20 : 255;
 
         // Bank title (top-left of card)
         textPaint.setTextAlign(Paint.Align.LEFT);
         textPaint.setTextSize(cardH * 0.195f);
-        textPaint.setColor(Color.WHITE);
+        textPaint.setColor(mainFg);
         c.drawText(theme.title, cardRect.left + cardW * 0.09f, cardRect.top + cardH * 0.32f, textPaint);
 
         // Subtitle (under title)
         subTextPaint.setTextAlign(Paint.Align.LEFT);
         subTextPaint.setTextSize(cardH * 0.12f);
+        subTextPaint.setColor(subFg);
         c.drawText(theme.subtitle, cardRect.left + cardW * 0.09f, cardRect.top + cardH * 0.47f, subTextPaint);
 
         // EMV chip (bottom-left of card)
@@ -268,7 +291,9 @@ public final class WalletView extends View {
                 cardRect.bottom - cardH * 0.34f,
                 cardRect.left + cardW * 0.09f + chipW,
                 cardRect.bottom - cardH * 0.34f + chipH);
+        chipPaint.setColor(theme.darkText ? 0xFFD9DDE3 : 0xFFE8C55A);
         c.drawRoundRect(chipRect, chipH * 0.18f, chipH * 0.18f, chipPaint);
+        chipLinePaint.setColor(theme.darkText ? 0xAA4A515C : 0xAA6B5416);
         chipLinePaint.setStrokeWidth(size * 0.004f);
         c.drawLine(chipRect.left, chipRect.centerY(), chipRect.right, chipRect.centerY(), chipLinePaint);
         c.drawLine(chipRect.centerX(), chipRect.top, chipRect.centerX(), chipRect.bottom, chipLinePaint);
@@ -280,7 +305,7 @@ public final class WalletView extends View {
         for (int i = 0; i < 3; i++) {
             float r = cardH * (0.09f + i * 0.075f);
             float waveAlpha = 0.35f + 0.65f * (float) Math.max(0.0, Math.sin((pulsePhase * Math.PI * 2.0) - i * 0.8));
-            wavePaint.setColor(Color.argb((int) (waveAlpha * 255), 255, 255, 255));
+            wavePaint.setColor(Color.argb((int) (waveAlpha * 255), waveRgb, waveRgb, waveRgb));
             waveRect.set(waveCx - r, waveCy - r, waveCx + r, waveCy + r);
             c.drawArc(waveRect, -45f, 90f, false, wavePaint);
         }
@@ -288,7 +313,7 @@ public final class WalletView extends View {
         // "МИР" mark (bottom-right of card)
         textPaint.setTextAlign(Paint.Align.RIGHT);
         textPaint.setTextSize(cardH * 0.18f);
-        textPaint.setColor(0xEEFFFFFF);
+        textPaint.setColor(mirFg);
         c.drawText("МИР", cardRect.right - cardW * 0.08f, cardRect.bottom - cardH * 0.13f, textPaint);
 
         // 5. Bottom controls: [Settings]   [Timer]   [Open Mir Pay]

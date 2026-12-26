@@ -559,7 +559,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/1.5.1 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/1.5.2 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }

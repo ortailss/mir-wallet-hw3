@@ -23,44 +23,54 @@ public final class Prefs {
         public final int colorEnd;
         public final int accentColor;
         public final int stripeColor;
+        public final int sheenColor;
+        public final boolean darkText;
+        public final String watermark;
 
-        public CardTheme(String title, String subtitle, int colorStart, int colorEnd, int accentColor, int stripeColor) {
+        public CardTheme(String title, String subtitle, int colorStart, int colorEnd,
+                         int accentColor, int stripeColor, int sheenColor,
+                         boolean darkText, String watermark) {
             this.title = title;
             this.subtitle = subtitle;
             this.colorStart = colorStart;
             this.colorEnd = colorEnd;
             this.accentColor = accentColor;
             this.stripeColor = stripeColor;
+            this.sheenColor = sheenColor;
+            this.darkText = darkText;
+            this.watermark = watermark;
         }
     }
 
     public static final CardTheme[] THEMES = {
-        // 0: Neutral default Mir card (graphite / silver-blue — distinct from Sber!)
-        new CardTheme("МИР", "Бесконтактная", 0xFF343B46, 0xFF151920, 0xFF8AB4F8, 0x66A8C7FA),
-        // 1: Sber
-        new CardTheme("СБЕР", "СберКарта", 0xFF1A9E48, 0xFF0A4A22, 0xFF39E56F, 0x9939E56F),
-        // 2: T-Bank
-        new CardTheme("Т-БАНК", "Black", 0xFF28292E, 0xFF0F1013, 0xFFFFDD2D, 0xCCFFDD2D),
-        // 3: VTB
-        new CardTheme("ВТБ", "Мультикарта", 0xFF1155C4, 0xFF062154, 0xFF4DA3FF, 0x994DA3FF),
-        // 4: Alfa-Bank
-        new CardTheme("АЛЬФА", "Альфа-Карта", 0xFFD92121, 0xFF630A0A, 0xFFFF5252, 0x99FF6E6E),
-        // 5: Gazprombank
-        new CardTheme("ГПБ", "Газпромбанк", 0xFF1D3E91, 0xFF0A1A45, 0xFF54A8FF, 0x9954A8FF),
-        // 6: Ozon Bank
-        new CardTheme("OZON", "Ozon Банк", 0xFF005BFF, 0xFF002275, 0xFF4D94FF, 0xCCF91155),
-        // 7: Yandex Pay
-        new CardTheme("ЯНДЕКС", "Пэй", 0xFF5D2CE0, 0xFF1E0F4A, 0xFFA78BFA, 0xCCF5C842),
-        // 8: Sovcombank Halva
-        new CardTheme("ХАЛВА", "Совкомбанк", 0xFFB01C52, 0xFF470820, 0xFFFF4D88, 0xCCFF4D88),
-        // 9: PSB
-        new CardTheme("ПСБ", "Промсвязьбанк", 0xFF1B357A, 0xFF0C183D, 0xFFFF7A33, 0xCCFF6B2B),
-        // 10: Raiffeisen
-        new CardTheme("РАЙФ", "Райффайзен", 0xFF33301A, 0xFF15140C, 0xFFFEE600, 0xDDFEE600),
-        // 11: MTS Bank
-        new CardTheme("МТС", "МТС Деньги", 0xFFC8102E, 0xFF2B070E, 0xFFFF3B4E, 0xCCFF3B4E),
-        // 12: Pochta Bank
-        new CardTheme("ПОЧТА", "Почта Банк", 0xFF0B3F75, 0xFF051B36, 0xFF2ED4C6, 0x992ED4C6)
+        // 0: Neutral default Mir card (satin graphite / titanium)
+        new CardTheme("МИР", "Бесконтактная", 0xFF363F4D, 0xFF141922, 0xFF8AB4F8, 0x77A8C7FA, 0x268AB4F8, false, ""),
+        // 1: Sber (2025-2026 emerald-to-deep-green + lime sheen)
+        new CardTheme("СБЕР", "СберКарта", 0xFF21A038, 0xFF094D24, 0xFF39E56F, 0xCC5AF588, 0x3344E878, false, ""),
+        // 2: T-Bank Black (matte obsidian + signature yellow)
+        new CardTheme("Т-БАНК", "Black", 0xFF22242A, 0xFF0B0C0F, 0xFFFFDD2D, 0xE6FFDD2D, 0x24FFDD2D, false, "Т"),
+        // 3: VTB (updated royal blue + azure cyan sheen)
+        new CardTheme("ВТБ", "Карта для жизни", 0xFF003DA5, 0xFF001B5E, 0xFF00AAFF, 0xCC00C8FF, 0x3800AAFF, false, ""),
+        // 4: Alfa-Bank (iconic Alfa crimson + bold "А" watermark)
+        new CardTheme("АЛЬФА", "Альфа-Карта", 0xFFEF3124, 0xFF8F100B, 0xFFFF5252, 0xCCFFFFFF, 0x2EFF7A6E, false, "А"),
+        // 5: Gazprombank (deep sapphire + electric blue glow)
+        new CardTheme("ГПБ", "Газпромбанк", 0xFF153078, 0xFF081236, 0xFF4C9AFF, 0xCC4C9AFF, 0x304C9AFF, false, ""),
+        // 6: Ozon Bank (electric Ozon blue + signature magenta glow)
+        new CardTheme("OZON", "Ozon Банк", 0xFF005BFF, 0xFF00237D, 0xFF4D94FF, 0xE6F91155, 0x40F91155, false, ""),
+        // 7: Yandex Pay (2025-2026 dark plum/obsidian + Plus violet & Yandex yellow)
+        new CardTheme("ЯНДЕКС", "Пэй", 0xFF271C42, 0xFF110D1C, 0xFF9E6BFF, 0xE6FCE000, 0x447B42F6, false, "Я"),
+        // 8: Sovcombank Halva (rich berry crimson)
+        new CardTheme("ХАЛВА", "Совкомбанк", 0xFFD91656, 0xFF4E0722, 0xFFFF4D88, 0xCCFF6B9D, 0x33FF4D88, false, ""),
+        // 9: PSB (navy + vivid orange accent)
+        new CardTheme("ПСБ", "Промсвязьбанк", 0xFF1C3478, 0xFF0C183D, 0xFFFF6B1A, 0xDDFF6B1A, 0x35FF6B1A, false, ""),
+        // 10: Raiffeisen (authentic bright yellow + crisp black text)
+        new CardTheme("РАЙФ", "Райффайзен", 0xFFFEE600, 0xFFE0C000, 0xFFFEE600, 0xCC18181B, 0x40FFFFFF, true, ""),
+        // 11: MTS Bank (deep scarlet + dark crimson)
+        new CardTheme("МТС", "МТС Деньги", 0xFFE30611, 0xFF47050B, 0xFFFF3B4E, 0xCCFFFFFF, 0x2EFF5252, false, ""),
+        // 12: Pochta Bank (deep navy + turquoise)
+        new CardTheme("ПОЧТА", "Почта Банк", 0xFF0C3C78, 0xFF061A38, 0xFF00C9B7, 0xCC00E0CC, 0x3300C9B7, false, ""),
+        // 13: Altyn Wallet (yellow Mir card — golden yellow + dark obsidian text)
+        new CardTheme("ALTYN", "Altyn Wallet", 0xFFFFD426, 0xFFE0A200, 0xFFFFD426, 0xCC18181B, 0x4DFFF3A1, true, "A")
     };
 
     private final SharedPreferences sp;

@@ -4,6 +4,8 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>M-Кошелёк — Mir Pay (Мир Пэй) на Huawei Watch 3 / 4 и Wear OS</title>
+<link rel="icon" type="image/png" href="icon.png"/>
+<link rel="apple-touch-icon" href="icon.png"/>
 <meta name="description" content="Как установить и удобно платить Mir Pay (Мир Пэй) на Huawei Watch 3, 3 Pro, 4, 4 Pro (работает даже с iPhone!) и Wear OS без Bugjaeger. Единый установщик с автопоиском часов для ПК, Android и iPhone."/>
 <meta name="keywords" content="Mir Pay, Мир Пэй, Huawei Watch 3, Huawei Watch 4, Huawei Watch 3 Pro, Huawei Watch 4 Pro, оплата часами, Wear OS, TicWatch Pro 3, Fossil Gen 6, Samsung Galaxy Watch, iPhone, HarmonyOS, без Bugjaeger, M-Кошелёк"/>
 <link rel="canonical" href="https://ortailss.github.io/mir-wallet-hw3/"/>
@@ -31,7 +33,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "1.5.1",
+      "softwareVersion": "1.5.2",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -114,7 +116,7 @@
   /* Nav */
   .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:36px}
   .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--text);text-decoration:none}
-  .brand-dot{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#39f09a,#117a47);display:grid;place-items:center;font-size:14px;color:#041a0e;font-weight:900;box-shadow:0 0 18px rgba(46,229,140,.35)}
+  .brand-icon{width:32px;height:32px;border-radius:50%;display:block;box-shadow:0 0 18px rgba(46,229,140,.35)}
   .nav-links{display:flex;gap:16px;align-items:center;font-size:13.5px}
   .nav-links a{color:var(--muted);text-decoration:none;font-weight:600}
   .nav-links a:hover{color:var(--text)}
@@ -191,18 +193,18 @@
   .w-status i{width:6px;height:6px;border-radius:50%;background:#2ee58c;display:block}
   .w-card{
     position:relative;z-index:2;width:176px;height:98px;border-radius:12px;
-    background:linear-gradient(135deg,var(--w-c1,#343b46),var(--w-c2,#151920));
-    border:1px solid rgba(255,255,255,.22);padding:10px 12px;
+    background:linear-gradient(135deg,var(--w-c1,#363f4d),var(--w-c2,#141922));
+    border:1px solid var(--w-border,rgba(255,255,255,.22));padding:10px 12px;
     display:flex;flex-direction:column;justify-content:space-between;
-    box-shadow:0 12px 28px rgba(0,0,0,.55);transition:background .25s;
+    box-shadow:0 12px 28px rgba(0,0,0,.55);transition:background .25s;overflow:hidden;
   }
   .w-stripe{width:46px;height:5px;border-radius:99px;background:var(--w-stripe,rgba(168,199,250,.55))}
-  .w-bank{font-weight:800;font-size:15px;line-height:1.1;text-align:left;color:#fff;margin-top:2px}
-  .w-sub{font-size:10px;color:rgba(255,255,255,.78);text-align:left}
+  .w-bank{font-weight:800;font-size:15px;line-height:1.1;text-align:left;color:var(--w-fg,#fff);margin-top:2px}
+  .w-sub{font-size:10px;color:var(--w-sub,rgba(255,255,255,.78));text-align:left}
   .w-card-bot{display:flex;align-items:flex-end;justify-content:space-between}
-  .w-chip{width:26px;height:18px;border-radius:4px;background:linear-gradient(135deg,#f5d676,#c99f33);opacity:.95}
-  .w-mir{font-weight:900;font-size:13px;letter-spacing:.04em;color:rgba(255,255,255,.92)}
-  .w-nfc{position:absolute;right:12px;top:16px;opacity:.85;animation:pulse 1.8s infinite ease-in-out}
+  .w-chip{width:26px;height:18px;border-radius:4px;background:var(--w-chip,linear-gradient(135deg,#f5d676,#c99f33));opacity:.95}
+  .w-mir{font-weight:900;font-size:13px;letter-spacing:.04em;color:var(--w-mir,rgba(255,255,255,.92))}
+  .w-nfc{position:absolute;right:12px;top:16px;opacity:.85;animation:pulse 1.8s infinite ease-in-out;stroke:var(--w-fg,#fff)}
   @keyframes pulse{0%,100%{opacity:.45;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
   .w-bottom{position:relative;z-index:2;display:flex;align-items:center;gap:18px}
   .w-cbtn{width:34px;height:34px;border-radius:50%;background:#181d25;border:1px solid rgba(255,255,255,.16);display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
@@ -342,7 +344,7 @@
 <body>
 <div class="wrap">
   <nav class="nav">
-    <a class="brand" href="#"><span class="brand-dot">M</span> M-Кошелёк</a>
+    <a class="brand" href="#"><img class="brand-icon" src="icon.png" alt="M-Кошелёк" width="32" height="32"/> M-Кошелёк</a>
     <div class="nav-links">
       <a class="hide-sm" href="#compat">Совместимость</a>
       <a class="hide-sm" href="#prep">Инструкция</a>
@@ -355,7 +357,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.5.1</span></div>
+      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.5.2</span></div>
       <h1>Удобная оплата часами через <span class="nw">Mir&nbsp;Pay</span> — без&nbsp;Bugjaeger и&nbsp;сложных команд</h1>
       <p class="lead">
         <strong>M-Кошелёк</strong> делает повседневную оплату на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> по-настоящему удобной, а&nbsp;единый установщик за&nbsp;пару минут настроит всё автоматически — и&nbsp;для&nbsp;Huawei, и&nbsp;для&nbsp;<span class="nw">Wear&nbsp;OS</span>.
@@ -389,7 +391,7 @@
               <div class="w-bank" id="wBank">МИР</div>
               <div class="w-sub" id="wSub">Бесконтактная</div>
             </div>
-            <svg class="w-nfc" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">
+            <svg class="w-nfc" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
               <path d="M8.5 9.5a3.5 3.5 0 0 1 0 5"/>
               <path d="M12 7a7 7 0 0 1 0 10"/>
               <path d="M15.5 4.5a10.5 10.5 0 0 1 0 15"/>
@@ -415,6 +417,7 @@
         <button class="sw" onclick="setCard(4,this)">Альфа</button>
         <button class="sw" onclick="setCard(5,this)">Ozon</button>
         <button class="sw" onclick="setCard(6,this)">Яндекс</button>
+        <button class="sw" onclick="setCard(7,this)">Altyn</button>
       </div>
     </div>
   </section>
@@ -438,8 +441,8 @@
       </div>
       <div class="feat">
         <div class="feat-ico">🎨</div>
-        <h3>13 дизайнов банковских карт</h3>
-        <p>Нейтральный графитовый МИР по умолчанию плюс Сбер, Т-Банк, ВТБ, Альфа, ГПБ, Ozon, Яндекс Пэй, Халва, ПСБ, Райф, МТС и Почта Банк.</p>
+        <h3>14 дизайнов банковских карт</h3>
+        <p>Нейтральный графитовый МИР по умолчанию плюс Сбер, Т-Банк, ВТБ, Альфа, ГПБ, Ozon, Яндекс Пэй, Халва, ПСБ, Райф, МТС, Почта Банк и жёлтая карта Altyn Wallet.</p>
       </div>
       <div class="feat">
         <div class="feat-ico">🔄</div>
@@ -850,13 +853,14 @@
 
 <script>
 const CARDS = [
-  {title:'МИР', sub:'Бесконтактная', c1:'#343b46', c2:'#151920', acc:'#8ab4f8', glow:'rgba(138,180,248,.22)', stripe:'rgba(168,199,250,.55)'},
-  {title:'СБЕР', sub:'СберКарта', c1:'#1a9e48', c2:'#0a4a22', acc:'#39e56f', glow:'rgba(57,229,111,.24)', stripe:'rgba(57,229,111,.75)'},
-  {title:'Т-БАНК', sub:'Black', c1:'#28292e', c2:'#0f1013', acc:'#ffdd2d', glow:'rgba(255,221,45,.20)', stripe:'rgba(255,221,45,.88)'},
-  {title:'ВТБ', sub:'Мультикарта', c1:'#1155c4', c2:'#062154', acc:'#4da3ff', glow:'rgba(77,163,255,.24)', stripe:'rgba(77,163,255,.80)'},
-  {title:'АЛЬФА', sub:'Альфа-Карта', c1:'#d92121', c2:'#630a0a', acc:'#ff5252', glow:'rgba(255,82,82,.24)', stripe:'rgba(255,110,110,.80)'},
-  {title:'OZON', sub:'Ozon Банк', c1:'#005bff', c2:'#002275', acc:'#4d94ff', glow:'rgba(0,91,255,.26)', stripe:'rgba(249,17,85,.90)'},
-  {title:'ЯНДЕКС', sub:'Пэй', c1:'#5d2ce0', c2:'#1e0f4a', acc:'#a78bfa', glow:'rgba(167,139,250,.24)', stripe:'rgba(245,200,66,.90)'}
+  {title:'МИР', sub:'Бесконтактная', c1:'#363f4d', c2:'#141922', acc:'#8ab4f8', glow:'rgba(138,180,248,.22)', stripe:'rgba(168,199,250,.55)', dark:false},
+  {title:'СБЕР', sub:'СберКарта', c1:'#21a038', c2:'#094d24', acc:'#39e56f', glow:'rgba(57,229,111,.24)', stripe:'rgba(90,245,136,.85)', dark:false},
+  {title:'Т-БАНК', sub:'Black', c1:'#22242a', c2:'#0b0c0f', acc:'#ffdd2d', glow:'rgba(255,221,45,.20)', stripe:'rgba(255,221,45,.90)', dark:false},
+  {title:'ВТБ', sub:'Карта для жизни', c1:'#003da5', c2:'#001b5e', acc:'#00aaff', glow:'rgba(0,170,255,.26)', stripe:'rgba(0,200,255,.85)', dark:false},
+  {title:'АЛЬФА', sub:'Альфа-Карта', c1:'#ef3124', c2:'#8f100b', acc:'#ff5252', glow:'rgba(255,82,82,.26)', stripe:'rgba(255,255,255,.82)', dark:false},
+  {title:'OZON', sub:'Ozon Банк', c1:'#005bff', c2:'#00237d', acc:'#4d94ff', glow:'rgba(249,17,85,.24)', stripe:'rgba(249,17,85,.92)', dark:false},
+  {title:'ЯНДЕКС', sub:'Пэй', c1:'#271c42', c2:'#110d1c', acc:'#9e6bff', glow:'rgba(123,66,246,.28)', stripe:'rgba(252,224,0,.92)', dark:false},
+  {title:'ALTYN', sub:'Altyn Wallet', c1:'#ffd426', c2:'#e0a200', acc:'#ffd426', glow:'rgba(255,212,38,.26)', stripe:'rgba(24,24,27,.82)', dark:true}
 ];
 
 function setCard(idx, btn) {
@@ -867,6 +871,11 @@ function setCard(idx, btn) {
   m.style.setProperty('--w-accent', c.acc);
   m.style.setProperty('--w-glow', c.glow);
   m.style.setProperty('--w-stripe', c.stripe);
+  m.style.setProperty('--w-fg', c.dark ? '#141518' : '#ffffff');
+  m.style.setProperty('--w-sub', c.dark ? 'rgba(20,21,24,.75)' : 'rgba(255,255,255,.78)');
+  m.style.setProperty('--w-mir', c.dark ? 'rgba(20,21,24,.90)' : 'rgba(255,255,255,.92)');
+  m.style.setProperty('--w-border', c.dark ? 'rgba(0,0,0,.20)' : 'rgba(255,255,255,.22)');
+  m.style.setProperty('--w-chip', c.dark ? 'linear-gradient(135deg,#e2e6ec,#adb5c2)' : 'linear-gradient(135deg,#f5d676,#c99f33)');
   document.getElementById('wBank').textContent = c.title;
   document.getElementById('wSub').textContent = c.sub;
   document.querySelectorAll('.sw').forEach(b => b.classList.remove('active'));

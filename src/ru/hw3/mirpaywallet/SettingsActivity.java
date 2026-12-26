@@ -108,7 +108,7 @@ public final class SettingsActivity extends Activity {
         });
         root.addView(autoResetBtn);
 
-        // 5. Card Theme (13 popular bank designs)
+        // 5. Card Theme (14 popular bank designs)
         themeBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
             prefs.cycleTheme();
             refreshLabels();
