@@ -670,7 +670,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u).read(),exec(d.decode()) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('ac180323de0e4b593ae655425fa530d4fcdf8684c8d4432881ef13bea35225ef','https://github.com/ortailss/mir-wallet-hw3/releases/download/v1.6.0/iphone-install.py')"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u).read(),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('ac180323de0e4b593ae655425fa530d4fcdf8684c8d4432881ef13bea35225ef','https://github.com/ortailss/mir-wallet-hw3/releases/download/v1.6.0/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>
