@@ -555,7 +555,7 @@
           <div class="mw-ip">192.168.1.42:5555</div>
         </div>
         <h3>Включите отладку по Wi-Fi</h3>
-        <p>Откройте <strong>Настройки → Для разработчиков</strong> и включите <strong>Отладку по HDC</strong> и <strong>Отладку по Wi-Fi</strong>. Сразу под тумблером появится <code>IP:ПОРТ</code> — его можно ввести вручную или найти часы автоматически кнопкой <strong>«🔍 Найти»</strong> в установщике.</p>
+        <p>Откройте <strong>Настройки → Для разработчиков</strong> и включите <strong>Отладку по HDC</strong> и <strong>Отладку по Wi-Fi</strong>. Сразу под тумблером появится <code>IP:ПОРТ</code>. <strong>Не давайте экрану часов погаснуть</strong> во время поиска и установки — иначе часы усыпят Wi-Fi и не откликнутся.</p>
       </div>
     </div>
 
@@ -605,7 +605,7 @@
           <div class="mw-ip">192.168.1.42:37891</div>
         </div>
         <h3>Включите отладку по Wi-Fi</h3>
-        <p>Включите <strong>Отладку по ADB</strong> и <strong>Беспроводную отладку (Wi-Fi)</strong> — под переключателем появится <code>IP:ПОРТ</code>. Для <span class="nw">Wear&nbsp;OS</span> 2/3 сработает автопоиск <strong>«🔍 Найти»</strong>, для <span class="nw">Wear&nbsp;OS</span> 4/5 введите показанный порт.</p>
+        <p>Включите <strong>Отладку по ADB</strong> и <strong>Беспроводную отладку (Wi-Fi)</strong> — под переключателем появится <code>IP:ПОРТ</code>. <strong>Держите экран часов включённым</strong> во время поиска и установки, чтобы Wi-Fi не уснул.</p>
       </div>
     </div>
   </section>
@@ -635,7 +635,7 @@
     <!-- Android -->
     <div class="panel active" id="p-android">
       <div class="callout">
-        <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон с <strong>автопоиском часов в Wi-Fi</strong>. Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажимаете <strong>«🔍 Найти»</strong> (или вводите IP) и жмёте «Установить и настроить».
+        <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон с <strong>автопоиском часов в Wi-Fi</strong>. Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажимаете <strong>«🔍 Найти»</strong> (или вводите IP) и жмёте «Установить и настроить». <strong>Важно:</strong> на время установки выключите <strong>VPN</strong> на телефоне и держите экран часов включённым.
       </div>
       <div class="btns">
         <a class="btn primary" id="dlAndroidInstaller" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/MirPayWatchInstaller.apk">⬇ Скачать MirPayWatchInstaller.apk</a>
@@ -651,7 +651,8 @@
     <!-- iPhone -->
     <div class="panel" id="p-iphone">
       <div class="callout">
-        <strong>Прямо с iPhone без компьютера:</strong> один общий скрипт с <strong>автопоиском часов</strong> — при запуске он спросит <code>1</code> (<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span>) или <code>2</code> (<span class="nw">Wear&nbsp;OS</span>), а на запросе IP можно просто нажать <strong>Enter</strong>, чтобы скрипт сам нашёл часы в Wi-Fi (или точке доступа iPhone).
+        <strong>Прямо с iPhone без компьютера:</strong> один общий скрипт с <strong>автопоиском часов</strong> — при запуске он спросит <code>1</code> (<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span>) или <code>2</code> (<span class="nw">Wear&nbsp;OS</span>), а на запросе IP можно просто нажать <strong>Enter</strong>.<br/>
+        <strong>Обязательно перед запуском:</strong> временно <strong>выключите VPN на iPhone</strong> (с VPN iOS не показывает запрос доступа к локальной сети и не видит часы) и <strong>держите экран часов включённым</strong>.
       </div>
       <ol class="steps-list">
         <li>Установите бесплатное приложение <strong>a-Shell</strong> из App Store:
@@ -670,7 +671,7 @@
     <!-- PC / Mac -->
     <div class="panel" id="p-pc">
       <div class="callout">
-        <strong>Один файл без настройки ADB и с автопоиском часов:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажмите <strong>«🔍 Найти»</strong> (или введите IP вручную) и нажмите «Установить и настроить».
+        <strong>Один файл без настройки ADB и с автопоиском часов:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажмите <strong>«🔍 Найти»</strong> (или введите IP вручную) и нажмите «Установить и настроить». <strong>Важно:</strong> временно выключите <strong>VPN</strong> на компьютере и держите экран часов включённым.
       </div>
       <div class="btns">
         <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/hw3-installer-windows-amd64.exe">⬇ Windows (.exe)</a>
@@ -808,6 +809,11 @@
     <details>
       <summary>Это безопасно? Видит ли M-Кошелёк данные моей карты?</summary>
       <p>Нет. Ваши карты добавляются и хранятся исключительно внутри <strong>официального немодифицированного <span class="nw">Mir&nbsp;Pay</span> от НСПК</strong> (установщик скачивает его напрямую с официального сервера <code>vamprivet.ru/mirpay</code> с родной цифровой подписью). M-Кошелёк не запрашивает реквизиты, не перехватывает платежи и полностью открыт на GitHub — он лишь держит экран часов включённым во время оплаты и помогает управлять DPI и NFC.</p>
+    </details>
+
+    <details>
+      <summary>Почему автопоиск не находит часы в Wi-Fi?</summary>
+      <p>Три самые частые причины: <strong>1) Погас экран часов</strong> — в спящем режиме часы усыпляют Wi-Fi, поэтому разбудите экран перед нажатием «Найти»; <strong>2) Включён VPN</strong> на iPhone, Android или ПК — временно выключите VPN на пару минут (на iPhone с включённым VPN система вообще не запрашивает разрешение на поиск устройств в локальной сети); <strong>3) На iPhone запрещена «Локальная сеть»</strong> — проверьте в <em>Настройки → Приложения → a-Shell → Локальная сеть</em>.</p>
     </details>
 
     <details>

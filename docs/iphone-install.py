@@ -381,6 +381,7 @@ def install_apk(adb: ADB, label: str, url: str, remote: str, huawei_workaround: 
 
 def auto_discover_adb():
     print("Ищу часы с включённой «Отладкой по Wi-Fi» в локальной сети...")
+    print("(Экран часов должен быть включён, а VPN на iPhone — временно выключен)")
     prefixes = set()
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -398,8 +399,8 @@ def auto_discover_adb():
 
     def probe(target_ip):
         try:
-            with socket.create_connection((target_ip, 5555), timeout=0.35) as s:
-                s.settimeout(0.45)
+            with socket.create_connection((target_ip, 5555), timeout=0.6) as s:
+                s.settimeout(0.6)
                 payload = b"host::\x00"
                 hdr = struct.pack("<6I", CMD_CNXN, 0x01000000, 4096, len(payload), sum(payload), CMD_CNXN ^ 0xFFFFFFFF)
                 s.sendall(hdr + payload)
@@ -427,8 +428,8 @@ def main():
     if not addr:
         found = auto_discover_adb()
         if not found:
-            print("Часы не найдены автоматически. Проверьте «Отладку по Wi-Fi» и введите IP вручную.")
-            addr = input("IP:ПОРТ часов: ").strip()
+            print("Часы не найдены. Проверьте: 1) экран часов включён, 2) VPN выключен, 3) в Настройках iPhone у a-Shell разрешена «Локальная сеть».")
+            addr = input("Или введите IP:ПОРТ часов вручную: ").strip()
             if not addr:
                 return
         elif len(found) == 1:
