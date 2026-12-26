@@ -546,11 +546,7 @@
     </div>
 
     <div class="tabs">
-      <button class="tab active" id="t-pc" onclick="showTab('pc')">
-        <strong>💻 ПК / Mac / Linux</strong>
-        <span>Самый удобный, подходит и для iPhone</span>
-      </button>
-      <button class="tab" id="t-android" onclick="showTab('android')">
+      <button class="tab active" id="t-android" onclick="showTab('android')">
         <strong>📱 Android (без ПК)</strong>
         <span>1-кнопочный APK вместо Bugjaeger</span>
       </button>
@@ -558,37 +554,14 @@
         <strong>🍏 Только iPhone (без ПК)</strong>
         <span>Бесплатный a-Shell + 1 команда</span>
       </button>
-    </div>
-
-    <!-- PC / Mac -->
-    <div class="panel active" id="p-pc">
-      <div class="callout">
-        <strong>Один файл без настройки ADB и с автопоиском часов:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажмите <strong>«🔍 Найти»</strong> (или введите IP вручную) и нажмите «Установить и настроить».
-      </div>
-      <div class="btns">
-        <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Windows (.exe)</a>
-        <a class="btn secondary" id="dlMacArm" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Apple Silicon)</a>
-        <a class="btn secondary" id="dlMacIntel" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Intel)</a>
-        <a class="btn secondary" id="dlLinux" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Linux (x64)</a>
-      </div>
-      <p class="muted" style="font-size:13px">На macOS и Linux разрешите запуск файла командой <code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code>. При желании веб-страницу установщика можно открыть даже с телефона по локальному адресу из окна программы.</p>
-
-      <div class="app-preview">
-        <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1:8765 — окно единого установщика</span></div>
-        <div class="ap-tabs">
-          <div class="ap-tab on">Huawei Watch 3 / 4 · M-Кошелёк + Mir Pay</div>
-          <div class="ap-tab">Wear OS · Mir Pay для часов</div>
-        </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px">
-          <div class="ap-input" style="flex:1;margin:0">192.168.1.42:5555</div>
-          <div class="ap-tab on" style="white-space:nowrap;display:flex;align-items:center">🔍 Найти</div>
-        </div>
-        <div class="ap-btn">Установить и настроить</div>
-      </div>
+      <button class="tab" id="t-pc" onclick="showTab('pc')">
+        <strong>💻 ПК / Mac / Linux</strong>
+        <span>Удобно с компьютера (подходит и для iPhone)</span>
+      </button>
     </div>
 
     <!-- Android -->
-    <div class="panel" id="p-android">
+    <div class="panel active" id="p-android">
       <div class="callout">
         <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон с <strong>автопоиском часов в Wi-Fi</strong>. Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажимаете <strong>«🔍 Найти»</strong> (или вводите IP) и жмёте «Установить и настроить».
       </div>
@@ -619,6 +592,33 @@
       <pre id="iosCmd">curl -sL https://ortailss.github.io/mir-wallet-hw3/iphone-install.py -o install.py &amp;&amp; python3 install.py</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
+      </div>
+    </div>
+
+    <!-- PC / Mac -->
+    <div class="panel" id="p-pc">
+      <div class="callout">
+        <strong>Один файл без настройки ADB и с автопоиском часов:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажмите <strong>«🔍 Найти»</strong> (или введите IP вручную) и нажмите «Установить и настроить».
+      </div>
+      <div class="btns">
+        <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Windows (.exe)</a>
+        <a class="btn secondary" id="dlMacArm" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Apple Silicon)</a>
+        <a class="btn secondary" id="dlMacIntel" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Intel)</a>
+        <a class="btn secondary" id="dlLinux" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Linux (x64)</a>
+      </div>
+      <p class="muted" style="font-size:13px">На Windows достаточно дважды кликнуть по скачанному файлу. На macOS и Linux откройте <strong>терминал</strong> в папке со скачанным файлом и выполните команду:<br/><code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code></p>
+
+      <div class="app-preview">
+        <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1:8765 — окно единого установщика</span></div>
+        <div class="ap-tabs">
+          <div class="ap-tab on">Huawei Watch 3 / 4 · M-Кошелёк + Mir Pay</div>
+          <div class="ap-tab">Wear OS · Mir Pay для часов</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <div class="ap-input" style="flex:1;margin:0">192.168.1.42:5555</div>
+          <div class="ap-tab on" style="white-space:nowrap;display:flex;align-items:center">🔍 Найти</div>
+        </div>
+        <div class="ap-btn">Установить и настроить</div>
       </div>
     </div>
   </section>

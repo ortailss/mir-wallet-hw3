@@ -31,9 +31,9 @@
 
 Установщик один для всех часов — выбор между **Huawei Watch 3 / 4** и **Wear OS** находится прямо внутри, а кнопка **«🔍 Найти»** сама находит часы в локальной Wi-Fi сети (или точке доступа телефона):
 
-- **ПК / Mac / Linux** — один исполняемый файл без установки ADB, открывает удобный локальный веб-интерфейс ([`installer-go/`](installer-go/)).
 - **Android (без ПК)** — лёгкий `MirPayWatchInstaller.apk` вместо Bugjaeger ([`installer-android/`](installer-android/)).
 - **iPhone (без ПК)** — одна команда через бесплатный `a-Shell` из App Store ([`docs/iphone-install.py`](docs/iphone-install.py)).
+- **ПК / Mac / Linux** — один исполняемый файл без установки ADB, открывает удобный локальный веб-интерфейс ([`installer-go/`](installer-go/)).
 
 ---
 
