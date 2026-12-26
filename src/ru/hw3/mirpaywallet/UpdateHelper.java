@@ -296,19 +296,33 @@ public final class UpdateHelper {
 
             postProgress(cb, "Установка " + label + "...");
             if (isSelf) {
-                // Detached shell without relying on `nohup` (missing on some HarmonyOS toybox builds)
-                String cmd = "(trap '' HUP; sleep 1; "
-                        + "pm install -r '" + remotePath + "' || "
-                        + "(pm disable-user --user 0 com.android.packageinstaller; "
-                        + "pm install -r '" + remotePath + "'; "
-                        + "pm enable com.android.packageinstaller); "
-                        + "rm -f '" + remotePath + "'; "
-                        + "am start -n ru.hw3.mirpaywallet/.MainActivity) </dev/null >/dev/null 2>&1 &";
-                String out = adb.shell(cmd);
-                if (out != null && out.toLowerCase(Locale.US).contains("not found")) {
-                    throw new IllegalStateException(out);
+                // Ignore HUP/PIPE/TERM BEFORE pm starts so:
+                // 1) if pm install fails, our app stays alive and shows the exact error;
+                // 2) when pm install succeeds and Android stops the old process, sh & pm
+                //    inherit SIG_IGN and cleanly finish cleanup + relaunch the new version.
+                String cmd = "trap '' HUP PIPE TERM; "
+                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                        + "case \"$OUT\" in *Success*) ;; *) "
+                        + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
+                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                        + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
+                        + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
+                        + "case \"$OUT\" in *Success*) "
+                        + "(sleep 1; am start -n ru.hw3.mirpaywallet/.MainActivity) </dev/null >/dev/null 2>&1 & "
+                        + "echo Success;; *) echo \"$OUT\";; esac";
+                String out;
+                try {
+                    out = adb.shell(cmd);
+                } catch (IOException e) {
+                    // Expected if Android stopped our old process right as pm install committed
+                    postDone(cb, "Обновление установлено! Перезапуск...");
+                    return;
                 }
-                postDone(cb, "Обновление запущено! После перезапуска выключите «Отладку по Wi-Fi».");
+                if (out == null || !out.contains("Success")) {
+                    throw new IllegalStateException((out == null || out.isEmpty())
+                            ? "Не удалось установить обновление" : out);
+                }
+                postDone(cb, "Обновление установлено! После перезапуска выключите «Отладку по Wi-Fi».");
             } else {
                 String out = adb.shell("pm install -r '" + remotePath + "'");
                 if (!out.contains("Success")) {
@@ -545,7 +559,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/1.5.0 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/1.5.1 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }
