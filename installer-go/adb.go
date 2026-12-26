@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -27,6 +28,7 @@ const (
 	cmdOKAY = 0x59414b4f
 	cmdCLSE = 0x45534c43
 	cmdWRTE = 0x45545257
+	cmdSTLS = 0x534c5453
 
 	authToken        = 1
 	authSignature    = 2
@@ -50,13 +52,47 @@ type ADBClient struct {
 	nextID  uint32
 }
 
+func validatePrivateTarget(raw string) (string, error) {
+	addr := strings.TrimSpace(raw)
+	if addr == "" {
+		return "", errors.New("укажите IP-адрес часов")
+	}
+	host, portStr := addr, "5555"
+	if strings.Contains(addr, ":") {
+		h, p, err := net.SplitHostPort(addr)
+		if err != nil {
+			return "", errors.New("неверный формат адреса (нужно IP:ПОРТ, например 192.168.1.42:5555)")
+		}
+		host, portStr = h, p
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return "", errors.New("укажите числовой IPv4-адрес часов в локальной сети")
+	}
+	v4 := ip.To4()
+	if v4 == nil || !isPrivateLAN(v4) {
+		return "", errors.New("разрешены только локальные IP-адреса (192.168.x.x, 10.x.x.x, 172.16-31.x.x)")
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 1 || port > 65535 {
+		return "", errors.New("некорректный порт (допустимо 1–65535)")
+	}
+	return fmt.Sprintf("%s:%d", v4.String(), port), nil
+}
+
 func loadOrCreateADBKey() (*rsa.PrivateKey, error) {
 	cfgDir, err := os.UserConfigDir()
 	if err != nil {
-		cfgDir = os.TempDir()
+		home, herr := os.UserHomeDir()
+		if herr != nil {
+			return nil, fmt.Errorf("не найден домашний каталог для ключа ADB: %w", err)
+		}
+		cfgDir = home
 	}
 	dir := filepath.Join(cfgDir, "mir-wallet-installer")
-	_ = os.MkdirAll(dir, 0700)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
 	keyPath := filepath.Join(dir, "adbkey.pem")
 
 	if raw, err := os.ReadFile(keyPath); err == nil {
@@ -76,13 +112,14 @@ func loadOrCreateADBKey() (*rsa.PrivateKey, error) {
 		Type:  "RSA PRIVATE KEY",
 		Bytes: x509.MarshalPKCS1PrivateKey(key),
 	})
-	_ = os.WriteFile(keyPath, pemBytes, 0600)
+	if err := os.WriteFile(keyPath, pemBytes, 0600); err != nil {
+		return nil, fmt.Errorf("не удалось сохранить ключ ADB: %w", err)
+	}
 	return key, nil
 }
 
-// encodeADBPublicKey encodes an RSA-2048 public key in Android's 524-byte RSAPublicKey struct format.
 func encodeADBPublicKey(pub *rsa.PublicKey) ([]byte, error) {
-	const words = 64 // 2048 / 32
+	const words = 64
 	n := new(big.Int).Set(pub.N)
 	if n.BitLen() != 2048 {
 		return nil, fmt.Errorf("expected 2048-bit RSA key, got %d", n.BitLen())
@@ -118,12 +155,13 @@ func encodeADBPublicKey(pub *rsa.PublicKey) ([]byte, error) {
 	_ = binary.Write(buf, binary.LittleEndian, uint32(pub.E))
 
 	b64 := base64.StdEncoding.EncodeToString(buf.Bytes())
-	return []byte(b64 + " mir-wallet-installer@watch\x00"), nil
+	return []byte(b64 + " m-wallet-installer@pc\x00"), nil
 }
 
-func DialADB(addr string, logFn func(string)) (*ADBClient, error) {
-	if !strings.Contains(addr, ":") {
-		addr = addr + ":5555"
+func DialADB(rawAddr string, logFn func(string)) (*ADBClient, error) {
+	addr, err := validatePrivateTarget(rawAddr)
+	if err != nil {
+		return nil, err
 	}
 	key, err := loadOrCreateADBKey()
 	if err != nil {
@@ -147,9 +185,10 @@ func DialADB(addr string, logFn func(string)) (*ADBClient, error) {
 	}
 
 	sentSig := false
+	sentPub := false
 	for {
 		timeout := 15 * time.Second
-		if sentSig {
+		if sentPub {
 			timeout = 90 * time.Second
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(timeout))
@@ -167,10 +206,18 @@ func DialADB(addr string, logFn func(string)) (*ADBClient, error) {
 			_ = conn.SetReadDeadline(time.Time{})
 			return c, nil
 
+		case cmdSTLS:
+			_ = conn.Close()
+			return nil, errors.New("часы требуют ADB over TLS (Wear OS 4/5). Для Wear OS 4/5 установите официальный Mir Pay через WearPlay (см. инструкцию на сайте)")
+
 		case cmdAUTH:
 			if pkt.arg0 != authToken {
 				_ = conn.Close()
 				return nil, fmt.Errorf("неожиданный AUTH тип %d", pkt.arg0)
+			}
+			if len(pkt.data) != 20 {
+				_ = conn.Close()
+				return nil, errors.New("некорректная длина AUTH-токена от часов")
 			}
 			if !sentSig {
 				sig, err := rsa.SignPKCS1v15(nil, c.key, crypto.SHA1, pkt.data)
@@ -183,19 +230,23 @@ func DialADB(addr string, logFn func(string)) (*ADBClient, error) {
 					_ = conn.Close()
 					return nil, err
 				}
-			} else {
+			} else if !sentPub {
 				pubData, err := encodeADBPublicKey(&c.key.PublicKey)
 				if err != nil {
 					_ = conn.Close()
 					return nil, err
 				}
+				sentPub = true
 				if logFn != nil {
-					logFn("Подтвердите отладку на экране часов (нажмите «Разрешить / Всегда разрешать»)...")
+					logFn("Подтвердите отладку на экране часов (поставьте галочку «Всегда разрешать» и нажмите ОК)...")
 				}
 				if err := c.writePacket(cmdAUTH, authRSAPublicKey, 0, pubData); err != nil {
 					_ = conn.Close()
 					return nil, err
 				}
+			} else {
+				_ = conn.Close()
+				return nil, errors.New("подключение отклонено на экране часов")
 			}
 		}
 	}
@@ -272,10 +323,13 @@ func (c *ADBClient) openStream(dest string) (uint32, uint32, error) {
 		if err != nil {
 			return 0, 0, err
 		}
-		if pkt.cmd == cmdOKAY && pkt.arg1 == localID {
+		if pkt.arg1 != localID {
+			continue
+		}
+		if pkt.cmd == cmdOKAY {
 			return localID, pkt.arg0, nil
 		}
-		if pkt.cmd == cmdCLSE && pkt.arg1 == localID {
+		if pkt.cmd == cmdCLSE {
 			return 0, 0, fmt.Errorf("устройство отклонило поток %s", dest)
 		}
 	}
@@ -324,17 +378,26 @@ func (c *ADBClient) writeSync(localID, remoteID uint32, payload []byte) error {
 		if pkt.arg1 != localID {
 			continue
 		}
-		if pkt.cmd == cmdOKAY {
+		switch pkt.cmd {
+		case cmdOKAY:
 			return nil
-		}
-		if pkt.cmd == cmdCLSE {
+		case cmdWRTE:
+			_ = c.writePacket(cmdOKAY, localID, remoteID, nil)
+			if len(pkt.data) >= 4 && string(pkt.data[:4]) == "FAIL" {
+				msg := ""
+				if len(pkt.data) > 8 {
+					msg = string(pkt.data[8:])
+				}
+				return fmt.Errorf("ошибка записи на часы: %s", msg)
+			}
+		case cmdCLSE:
 			return errors.New("sync-поток закрыт устройством")
 		}
 	}
 }
 
-func (c *ADBClient) Push(remotePath string, data []byte, progressFn func(pct int)) error {
-	_ = c.conn.SetDeadline(time.Now().Add(300 * time.Second))
+func (c *ADBClient) PushStream(remotePath string, src io.Reader, totalBytes, maxBytes int64, progressFn func(loaded, total int64)) error {
+	_ = c.conn.SetDeadline(time.Now().Add(360 * time.Second))
 	defer c.conn.SetDeadline(time.Time{})
 
 	localID, remoteID, err := c.openStream("sync:")
@@ -359,30 +422,46 @@ func (c *ADBClient) Push(remotePath string, data []byte, progressFn func(pct int
 		chunkSize = 1024
 	}
 
-	total := len(data)
-	sent := 0
-	lastPct := -1
+	readBuf := make([]byte, chunkSize)
 	chunkBuf := make([]byte, 8+chunkSize)
 	copy(chunkBuf[0:4], "DATA")
 
-	for sent < total {
-		n := total - sent
-		if n > chunkSize {
-			n = chunkSize
-		}
-		binary.LittleEndian.PutUint32(chunkBuf[4:8], uint32(n))
-		copy(chunkBuf[8:8+n], data[sent:sent+n])
-		if err := c.writeSync(localID, remoteID, chunkBuf[:8+n]); err != nil {
-			return err
-		}
-		sent += n
-		if progressFn != nil && total > 0 {
-			pct := sent * 100 / total
-			if pct != lastPct && (pct%5 == 0 || pct == 100) {
-				lastPct = pct
-				progressFn(pct)
+	var sent int64
+	var lastReport int64
+	checkedMagic := false
+
+	for {
+		n, rerr := src.Read(readBuf)
+		if n > 0 {
+			if !checkedMagic {
+				if n < 4 || readBuf[0] != 0x50 || readBuf[1] != 0x4b || readBuf[2] != 0x03 || readBuf[3] != 0x04 {
+					return errors.New("загруженный файл не является корректным APK")
+				}
+				checkedMagic = true
+			}
+			sent += int64(n)
+			if maxBytes > 0 && sent > maxBytes {
+				return errors.New("превышен максимальный размер APK")
+			}
+			binary.LittleEndian.PutUint32(chunkBuf[4:8], uint32(n))
+			copy(chunkBuf[8:8+n], readBuf[:n])
+			if err := c.writeSync(localID, remoteID, chunkBuf[:8+n]); err != nil {
+				return err
+			}
+			if progressFn != nil && (sent-lastReport >= 4*1024*1024 || (totalBytes > 0 && sent == totalBytes)) {
+				lastReport = sent
+				progressFn(sent, totalBytes)
 			}
 		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return rerr
+		}
+	}
+	if !checkedMagic {
+		return errors.New("пустой ответ от сервера")
 	}
 
 	donePkt := make([]byte, 8)
@@ -392,7 +471,6 @@ func (c *ADBClient) Push(remotePath string, data []byte, progressFn func(pct int
 		return err
 	}
 
-	// Read OKAY/FAIL response from adbd
 	for {
 		pkt, err := c.readPacket()
 		if err != nil {

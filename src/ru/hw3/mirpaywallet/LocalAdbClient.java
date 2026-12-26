@@ -39,6 +39,7 @@ public final class LocalAdbClient implements Closeable {
     private static final int CMD_OKAY = 0x59414b4f;
     private static final int CMD_CLSE = 0x45534c43;
     private static final int CMD_WRTE = 0x45545257;
+    private static final int CMD_STLS = 0x534c5453;
 
     private static final int AUTH_TOKEN = 1;
     private static final int AUTH_SIGNATURE = 2;
@@ -46,6 +47,7 @@ public final class LocalAdbClient implements Closeable {
 
     private static final int ADB_VERSION = 0x01000000;
     private static final int ADB_MAX_DATA = 65536;
+    private static final int MAX_PACKET_SIZE = 4 * 1024 * 1024;
 
     private static final byte[] SHA1_DIGEST_INFO_PREFIX = new byte[] {
         0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
@@ -57,7 +59,7 @@ public final class LocalAdbClient implements Closeable {
     }
 
     public interface ProgressSink {
-        void onProgress(int pct);
+        void onProgress(long loadedBytes, long totalBytes);
     }
 
     private static final class Packet {
@@ -112,23 +114,30 @@ public final class LocalAdbClient implements Closeable {
     private void handshake(StatusSink sink) throws Exception {
         writePacket(CMD_CNXN, ADB_VERSION, ADB_MAX_DATA, "host::\0".getBytes(StandardCharsets.UTF_8));
         boolean sentSig = false;
+        boolean sentPub = false;
         while (true) {
-            socket.setSoTimeout(sentSig ? 60000 : 10000);
+            socket.setSoTimeout(sentPub ? 60000 : 12000);
             Packet p = readPacket();
             if (p.cmd == CMD_CNXN) {
                 if (p.arg1 > 0 && p.arg1 < maxData) maxData = p.arg1;
                 socket.setSoTimeout(180000);
                 return;
             }
+            if (p.cmd == CMD_STLS) {
+                throw new IOException("Устройство требует ADB TLS (Wear OS 4/5)");
+            }
             if (p.cmd == CMD_AUTH && p.arg0 == AUTH_TOKEN) {
                 if (!sentSig) {
                     byte[] sig = signAdbToken((RSAPrivateKey) keyPair.getPrivate(), p.data);
                     sentSig = true;
                     writePacket(CMD_AUTH, AUTH_SIGNATURE, 0, sig);
-                } else {
-                    if (sink != null) sink.onStatus("Нажмите «Разрешить» на экране");
+                } else if (!sentPub) {
+                    sentPub = true;
+                    if (sink != null) sink.onStatus("Нажмите «Всегда разрешать»");
                     byte[] pub = encodeAdbPublicKey((RSAPublicKey) keyPair.getPublic());
                     writePacket(CMD_AUTH, AUTH_RSAPUBLICKEY, 0, pub);
+                } else {
+                    throw new IOException("Отладка отклонена на часах");
                 }
             }
         }
@@ -152,7 +161,7 @@ public final class LocalAdbClient implements Closeable {
         }
     }
 
-    public void pushStream(String remotePath, InputStream src, long totalBytes, ProgressSink progress) throws IOException {
+    public void pushStream(String remotePath, InputStream src, long totalBytes, long maxBytes, ProgressSink progress) throws IOException {
         socket.setSoTimeout(300000);
         int[] ids = openStream("sync:");
         int localId = ids[0], remoteId = ids[1];
@@ -170,21 +179,31 @@ public final class LocalAdbClient implements Closeable {
         System.arraycopy("DATA".getBytes(StandardCharsets.US_ASCII), 0, chunkBuf, 0, 4);
 
         long sent = 0;
-        int lastPct = -1;
+        long lastReport = 0;
+        boolean checkedMagic = false;
         int n;
         while ((n = src.read(readBuf)) > 0) {
+            if (!checkedMagic) {
+                if (n < 4 || readBuf[0] != 0x50 || readBuf[1] != 0x4b || readBuf[2] != 0x03 || readBuf[3] != 0x04) {
+                    throw new IOException("Загруженный файл не является APK");
+                }
+                checkedMagic = true;
+            }
+            sent += n;
+            if (maxBytes > 0 && sent > maxBytes) {
+                throw new IOException("Файл превышает допустимый размер");
+            }
             putIntLE(chunkBuf, 4, n);
             System.arraycopy(readBuf, 0, chunkBuf, 8, n);
             byte[] slice = (n == chunkSize) ? chunkBuf : copyOf(chunkBuf, 8 + n);
             writeSync(localId, remoteId, slice);
-            sent += n;
-            if (progress != null && totalBytes > 0) {
-                int pct = (int) ((sent * 100L) / totalBytes);
-                if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
-                    lastPct = pct;
-                    progress.onProgress(pct);
-                }
+            if (progress != null && (sent - lastReport >= 512 * 1024 || (totalBytes > 0 && sent == totalBytes))) {
+                lastReport = sent;
+                progress.onProgress(sent, totalBytes);
             }
+        }
+        if (!checkedMagic) {
+            throw new IOException("Пустой ответ от сервера");
         }
 
         byte[] done = new byte[8];
@@ -227,7 +246,16 @@ public final class LocalAdbClient implements Closeable {
             Packet p = readPacket();
             if (p.arg1 != localId) continue;
             if (p.cmd == CMD_OKAY) return;
-            if (p.cmd == CMD_CLSE) throw new IOException("sync-поток закрыт");
+            if (p.cmd == CMD_WRTE) {
+                writePacket(CMD_OKAY, localId, remoteId, null);
+                if (p.data.length >= 4 && "FAIL".equals(new String(p.data, 0, 4, StandardCharsets.US_ASCII))) {
+                    String err = p.data.length > 8
+                            ? new String(p.data, 8, p.data.length - 8, StandardCharsets.UTF_8) : "нет места";
+                    throw new IOException("Ошибка записи на часы: " + err);
+                }
+            } else if (p.cmd == CMD_CLSE) {
+                throw new IOException("sync-поток закрыт");
+            }
         }
     }
 
@@ -260,12 +288,16 @@ public final class LocalAdbClient implements Closeable {
         bb.getInt();
         int magic = bb.getInt();
         if (magic != (cmd ^ 0xffffffff)) throw new IOException("Bad ADB magic");
+        if (len < 0 || len > MAX_PACKET_SIZE) throw new IOException("Invalid ADB packet size: " + len);
         byte[] data = new byte[len];
         if (len > 0) in.readFully(data);
         return new Packet(cmd, arg0, arg1, data);
     }
 
     private static byte[] signAdbToken(RSAPrivateKey priv, byte[] token) throws Exception {
+        if (token == null || token.length != 20) {
+            throw new IOException("Invalid ADB auth token length");
+        }
         byte[] digestInfo = new byte[SHA1_DIGEST_INFO_PREFIX.length + token.length];
         System.arraycopy(SHA1_DIGEST_INFO_PREFIX, 0, digestInfo, 0, SHA1_DIGEST_INFO_PREFIX.length);
         System.arraycopy(token, 0, digestInfo, SHA1_DIGEST_INFO_PREFIX.length, token.length);

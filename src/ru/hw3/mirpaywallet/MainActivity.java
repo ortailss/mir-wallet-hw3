@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.CountDownTimer;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.WindowManager;
@@ -176,7 +178,8 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         if (res.ok) {
             prefs.setDpiModified(true);
             refreshStatus();
-            walletView.postDelayed(() -> MirPayHelper.launchMirPay(MainActivity.this), 150L);
+            final Context appCtx = getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> MirPayHelper.launchMirPay(appCtx), 150L);
         } else {
             Toast.makeText(this, res.message, Toast.LENGTH_SHORT).show();
             MirPayHelper.launchMirPay(this);

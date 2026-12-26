@@ -166,11 +166,21 @@ public final class SettingsActivity extends Activity {
         if (res.ok) {
             prefs.setDpiModified(true);
             refreshLabels();
-            handler.postDelayed(() -> MirPayHelper.launchMirPay(SettingsActivity.this), 150L);
+            final android.content.Context appCtx = getApplicationContext();
+            handler.postDelayed(() -> MirPayHelper.launchMirPay(appCtx), 150L);
         } else {
             Toast.makeText(this, res.message, Toast.LENGTH_LONG).show();
             MirPayHelper.launchMirPay(this);
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (UpdateHelper.isBusy()) {
+            Toast.makeText(this, "Дождитесь завершения загрузки...", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        super.onBackPressed();
     }
 
     private void onMirPayUpdateClick() {
@@ -276,7 +286,7 @@ public final class SettingsActivity extends Activity {
         }
         if (!checkingSelf) {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "1.3.0") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "1.5.0") + ")");
         }
     }
 

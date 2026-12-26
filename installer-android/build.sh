@@ -56,13 +56,19 @@ d8 \
 (cd "$BUILD_DIR/dex" && zip -q -u "$BUILD_DIR/app-unaligned.apk" classes.dex)
 zipalign -f -p 4 "$BUILD_DIR/app-unaligned.apk" "$BUILD_DIR/app-aligned.apk"
 
-KEYSTORE="$PARENT_DIR/mir-wallet-hw3.jks"
+[ -f "$PARENT_DIR/.env.local" ] && source "$PARENT_DIR/.env.local"
+KEYSTORE="${KEYSTORE_PATH:-$PARENT_DIR/mir-wallet-hw3.jks}"
+KEY_ALIAS="${KEYSTORE_ALIAS:-mirwallet}"
+if [ -z "${KEYSTORE_PASS:-}" ]; then
+  echo "Set KEYSTORE_PASS env var (or put it in .env.local)" >&2
+  exit 1
+fi
 OUT_APK="$PARENT_DIR/MirPayWatchInstaller.apk"
 apksigner sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:mirwallethw3 \
-  --key-pass pass:mirwallethw3 \
-  --ks-key-alias mirwallet \
+  --ks-pass env:KEYSTORE_PASS \
+  --key-pass env:KEYSTORE_PASS \
+  --ks-key-alias "$KEY_ALIAS" \
   --v1-signing-enabled true \
   --v2-signing-enabled true \
   --v3-signing-enabled true \

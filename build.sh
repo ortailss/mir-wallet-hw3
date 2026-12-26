@@ -55,26 +55,33 @@ d8 \
 # 6. Align APK
 zipalign -f -p 4 "$BUILD_DIR/app-unaligned.apk" "$BUILD_DIR/app-aligned.apk"
 
-# 7. Create signing keystore if missing & sign with v1+v2+v3
-KEYSTORE="$ROOT_DIR/mir-wallet-hw3.jks"
+# 7. Sign with v1+v2+v3 (keystore path & password from env or local .env.local)
+[ -f "$ROOT_DIR/.env.local" ] && source "$ROOT_DIR/.env.local"
+KEYSTORE="${KEYSTORE_PATH:-$ROOT_DIR/mir-wallet-hw3.jks}"
+KEY_ALIAS="${KEYSTORE_ALIAS:-mirwallet}"
+if [ -z "${KEYSTORE_PASS:-}" ]; then
+  echo "Set KEYSTORE_PASS env var (or put it in .env.local)" >&2
+  exit 1
+fi
 if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair \
     -keystore "$KEYSTORE" \
-    -storepass mirwallethw3 \
-    -keypass mirwallethw3 \
-    -alias mirwallet \
+    -storepass:env KEYSTORE_PASS \
+    -keypass:env KEYSTORE_PASS \
+    -alias "$KEY_ALIAS" \
     -keyalg RSA \
     -keysize 2048 \
     -validity 10000 \
     -dname "CN=Mir Wallet HW3, OU=Watch, O=HW3, L=Moscow, C=RU"
+  chmod 600 "$KEYSTORE"
 fi
 
 OUT_APK="$ROOT_DIR/MirWalletHW3.apk"
 apksigner sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:mirwallethw3 \
-  --key-pass pass:mirwallethw3 \
-  --ks-key-alias mirwallet \
+  --ks-pass env:KEYSTORE_PASS \
+  --key-pass env:KEYSTORE_PASS \
+  --ks-key-alias "$KEY_ALIAS" \
   --v1-signing-enabled true \
   --v2-signing-enabled true \
   --v3-signing-enabled true \

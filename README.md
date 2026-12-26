@@ -14,9 +14,10 @@
 
 | Часы | Что ставится | Особенности |
 |---|---|---|
-| **Huawei Watch 3 / 3 Pro / 4 / 4 Pro** (HarmonyOS 2–4) и Android-часы с NFC без Wear OS | **M-Кошелёк** + официальный **Mir Pay** (`ru.nspk.mirpay`) | Работает полностью автономно на часах — **даже в связке с iPhone** (и, конечно, с Android). |
-| **Wear OS 2.2+** (Samsung Galaxy Watch 4–8 / Ultra / FE, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, Pixel Watch, TicWatch) | Официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) | Установщик сам скачивает официальный APK с сервера НСПК и по желанию применяет фикс расхода батареи в фоне. |
-| **Не поддерживаются** | — | Apple Watch, Garmin, Amazfit, Huawei Watch GT / Fit, Galaxy Watch 3 (Tizen). На Huawei Watch 5 / Ultimate 2 Mir Pay уже доступен в AppGallery. |
+| **Huawei Watch 3 / 3 Pro / 3 Pro New / 4 / 4 Pro / 4 Pro Space Edition** (HarmonyOS 2–4), китайские **Oppo Watch** и др. Android-часы с NFC | **M-Кошелёк** + официальный **Mir Pay** (`ru.nspk.mirpay`) | Работает полностью автономно на часах — **даже в связке с iPhone** (и, конечно, с Android). |
+| **Wear OS 2 / 3** с отладкой по Wi-Fi (`IP:5555`) | Официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) | Установщик ставит официальный APK с сервера НСПК и применяет фикс расхода батареи в фоне. |
+| **Wear OS 4 / 5** (Samsung Galaxy Watch 4–8 / Ultra / FE, Pixel Watch, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5) | Рекомендуется **WearPlay** (RuStore) | Из-за беспроводного сопряжения с кодом проще ставить официальный Mir Pay через [WearPlay](https://www.rustore.ru/catalog/search?query=WearPlay). |
+| **Не предусмотрено** | — | Apple Watch, Garmin, Amazfit, Huawei Watch GT 2–6 и Fit, Galaxy Watch 3 (Tizen), Mi Band / Honor Watch. На Huawei Watch 5 / Ultimate 2 Mir Pay уже доступен официально в AppGallery. |
 
 ---
 

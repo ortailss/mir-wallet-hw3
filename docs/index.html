@@ -31,7 +31,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "1.4.0",
+      "softwareVersion": "1.5.0",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -330,7 +330,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.4.0</span></div>
+      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.5.0</span></div>
       <h1>Удобная оплата часами через <span class="nw">Mir&nbsp;Pay</span> — без&nbsp;Bugjaeger и&nbsp;сложных команд</h1>
       <p class="lead">
         <strong>M-Кошелёк</strong> делает повседневную оплату на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> по-настоящему удобной, а&nbsp;единый установщик за&nbsp;пару минут настроит всё автоматически — и&nbsp;для&nbsp;Huawei, и&nbsp;для&nbsp;<span class="nw">Wear&nbsp;OS</span>.
@@ -427,24 +427,24 @@
   <!-- COMPATIBILITY -->
   <section id="compat">
     <div class="sec-head">
-      <h2>Кому подойдёт</h2>
-      <p>Установщик один для всех — нужный тип часов вы просто выбираете внутри.</p>
+      <h2>На каких часах работает</h2>
+      <p>Честный список популярных моделей — сразу понятно, подойдёт ли наш установщик или лучше использовать официальный способ.</p>
     </div>
     <div class="grid3">
       <div class="compat">
-        <span class="tag ok">✓ Huawei Watch 3 / 4</span>
-        <h3>В связке с iPhone и Android</h3>
-        <p><strong>Watch 3, 3 Pro, 4, 4 Pro</strong> (HarmonyOS 2–4) и Android-часы с NFC без <span class="nw">Wear&nbsp;OS</span>. Ставится <strong>M-Кошелёк</strong> + официальный <span class="nw">Mir&nbsp;Pay</span>, права DPI/NFC и запрет камеры. После настройки часы платят автономно — телефон любой, хоть iPhone.</p>
+        <span class="tag ok">✓ Поддерживаются полностью</span>
+        <h3>Huawei Watch 3 / 4 (iPhone и Android)</h3>
+        <p><strong>Huawei Watch 3, Watch 3 Pro, Watch 3 Pro New, Watch 4, Watch 4 Pro, Watch 4 Pro Space Edition</strong> (HarmonyOS 2–4), китайские <strong>Oppo Watch</strong> (ColorOS Watch) и другие Android-часы с NFC без <span class="nw">Wear&nbsp;OS</span>, а также часы на <strong><span class="nw">Wear&nbsp;OS</span> 2 / 3</strong> с отладкой по Wi-Fi (IP:5555). После настройки Huawei Watch 3/4 платят автономно — даже в связке с iPhone.</p>
       </div>
       <div class="compat">
-        <span class="tag blue">✓ Wear OS 2.2+</span>
-        <h3>Samsung, Xiaomi, OnePlus, Pixel</h3>
-        <p><strong>Galaxy Watch 4–8 / Ultra / FE, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, Pixel Watch, TicWatch.</strong> Установщик ставит официальную версию <span class="nw">Mir&nbsp;Pay</span> для часов (<code>ru.nspk.mirpay.wear</code>) и экономит заряд в фоне.</p>
+        <span class="tag blue">ℹ Wear OS 4 / 5 — через WearPlay</span>
+        <h3>Samsung, Pixel, Xiaomi, OnePlus</h3>
+        <p><strong>Samsung Galaxy Watch 4 / 5 / 6 / 7 / 8 / Ultra / FE, Google Pixel Watch 1–3, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5.</strong> На этих моделях используется беспроводная отладка с кодом сопряжения, поэтому проще ставить официальный <span class="nw">Mir&nbsp;Pay</span> через <a href="https://www.rustore.ru/catalog/search?query=WearPlay" target="_blank" rel="noopener">WearPlay (RuStore)</a> — подробнее в <a href="https://4pda.to/forum/index.php?act=search&amp;query=Mir+Pay+Watch+Wear+OS" target="_blank" rel="noopener">теме на 4PDA</a>.</p>
       </div>
       <div class="compat">
-        <span class="tag no">✕ Не подойдёт</span>
-        <h3>Закрытые системы без APK</h3>
-        <p>Apple Watch, Garmin, Amazfit, Huawei Watch GT / Fit, Samsung Galaxy Watch 3 (Tizen). А на <strong>Huawei Watch 5 / Ultimate 2</strong> <span class="nw">Mir&nbsp;Pay</span> уже доступен официально прямо в AppGallery.</p>
+        <span class="tag no">✕ Не предусмотрено</span>
+        <h3>Закрытые ОС и Watch 5</h3>
+        <p><strong>Apple Watch</strong> (watchOS), <strong>Garmin</strong>, <strong>Amazfit</strong> (Zepp OS), <strong>Huawei Watch GT 2/3/4/5/6 и Fit</strong> (LiteOS / HarmonyOS Lite), <strong>Samsung Galaxy Watch 3</strong> и старше (Tizen), <strong>Mi Band / Honor Watch</strong> — туда APK не ставится. А на <strong>Huawei Watch 5 / Ultimate 2</strong> <span class="nw">Mir&nbsp;Pay</span> уже есть официально прямо в AppGallery.</p>
       </div>
     </div>
   </section>
@@ -458,7 +458,7 @@
 
     <div class="seg">
       <button class="active" id="g-hw" onclick="setGuide('hw')">Huawei Watch 3 / 4</button>
-      <button id="g-wear" onclick="setGuide('wear')">Wear OS (Samsung / Xiaomi / др.)</button>
+      <button id="g-wear" onclick="setGuide('wear')">Wear OS 2 / 3</button>
     </div>
 
     <!-- Huawei Guide -->
@@ -591,8 +591,8 @@
         <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон с <strong>автопоиском часов в Wi-Fi</strong>. Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажимаете <strong>«🔍 Найти»</strong> (или вводите IP) и жмёте «Установить и настроить».
       </div>
       <div class="btns">
-        <a class="btn primary" id="dlAndroidInstaller" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Скачать MirPayWatchInstaller.apk</a>
-        <a class="btn secondary" id="dlWatchApk" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Только M-Кошелёк (APK для часов)</a>
+        <a class="btn primary" id="dlAndroidInstaller" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/MirPayWatchInstaller.apk">⬇ Скачать MirPayWatchInstaller.apk</a>
+        <a class="btn secondary" id="dlWatchApk" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/MirWalletHW3.apk">⬇ Только M-Кошелёк (APK для часов)</a>
       </div>
       <ol class="steps-list">
         <li>Установите <strong>MirPayWatchInstaller.apk</strong> на Android-смартфон.</li>
@@ -614,7 +614,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">curl -sL https://ortailss.github.io/mir-wallet-hw3/iphone-install.py -o install.py &amp;&amp; python3 install.py</pre>
+      <pre id="iosCmd">curl -fsSL --proto '=https' --tlsv1.2 https://ortailss.github.io/mir-wallet-hw3/iphone-install.py -o install.py &amp;&amp; python3 install.py</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>
@@ -626,12 +626,17 @@
         <strong>Один файл без настройки ADB и с автопоиском часов:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажмите <strong>«🔍 Найти»</strong> (или введите IP вручную) и нажмите «Установить и настроить».
       </div>
       <div class="btns">
-        <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Windows (.exe)</a>
-        <a class="btn secondary" id="dlMacArm" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Apple Silicon)</a>
-        <a class="btn secondary" id="dlMacIntel" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Intel)</a>
-        <a class="btn secondary" id="dlLinux" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Linux (x64)</a>
+        <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/hw3-installer-windows-amd64.exe">⬇ Windows (.exe)</a>
+        <a class="btn secondary" id="dlMacArm" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/hw3-installer-macos-arm64">⬇ macOS (Apple Silicon)</a>
+        <a class="btn secondary" id="dlMacIntel" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/hw3-installer-macos-amd64">⬇ macOS (Intel)</a>
+        <a class="btn secondary" id="dlLinux" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/hw3-installer-linux-amd64">⬇ Linux (x64)</a>
       </div>
-      <p class="muted" style="font-size:13px">На Windows достаточно дважды кликнуть по скачанному файлу. На macOS и Linux откройте <strong>терминал</strong> в папке со скачанным файлом и выполните команду:<br/><code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code></p>
+      <p class="muted" style="font-size:13px">
+        <strong>Windows:</strong> дважды кликните по файлу (если появится окно SmartScreen — нажмите «Подробнее → Выполнить в любом случае»).<br/>
+        <strong>macOS / Linux:</strong> откройте <strong>терминал</strong> в папке со скачанным файлом и выполните:<br/>
+        <code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code><br/>
+        <em>На macOS, если система заблокирует запуск неподписанного файла, сначала выполните в терминале:</em> <code>xattr -dr com.apple.quarantine hw3-installer-*</code>
+      </p>
 
       <div class="app-preview">
         <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1:8765 — окно единого установщика</span></div>
@@ -742,7 +747,7 @@
           <div class="mw-row"><span>Кошелёк Huawei</span></div>
         </div>
         <h3>Повесьте на нижнюю кнопку</h3>
-        <p>На самих часах зайдите в <strong>Настройки → Нижняя кнопка</strong> (или <strong>Настройки → Кнопки → Нижняя кнопка</strong>), прокрутите список приложений и выберите <strong>M-Кошелёк</strong>. Теперь на кассе достаточно один раз нажать нижнюю физическую кнопку часов и приложить руку к терминалу!</p>
+        <p>На самих часах зайдите в <strong>Настройки → Нижняя кнопка</strong> (или <strong>Настройки → Кнопки → Нижняя кнопка</strong>), прокрутите список приложений и выберите <strong>M-Кошелёк</strong>. После настройки для безопасности <strong>выключите «Отладку по Wi-Fi»</strong> в меню «Для разработчиков» — она пригодится только когда захотите обновиться.</p>
       </div>
     </div>
   </section>
@@ -830,17 +835,44 @@ function showTab(id) {
 }
 
 function copyCmd() {
-  const text = document.getElementById('iosCmd').textContent.trim();
-  navigator.clipboard.writeText(text).then(() => {
-    const b = document.getElementById('copyBtn');
-    b.textContent = '✓ Скопировано!';
-    setTimeout(() => { b.textContent = 'Скопировать команду'; }, 2000);
-  });
+  const pre = document.getElementById('iosCmd');
+  const text = pre.textContent.trim();
+  const btn = document.getElementById('copyBtn');
+  const ok = () => {
+    btn.textContent = '✓ Скопировано!';
+    setTimeout(() => { btn.textContent = 'Скопировать команду'; }, 2000);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(ok).catch(() => fallbackCopy(text, ok));
+  } else {
+    fallbackCopy(text, ok);
+  }
 }
 
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+// Auto-select installer tab for current user device
+(function() {
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) showTab('iphone');
+  else if (/Android/i.test(ua)) showTab('android');
+  else showTab('pc');
+})();
+
 fetch('https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest')
-  .then(r => r.json())
+  .then(r => r.ok ? r.json() : null)
   .then(rel => {
+    if (!rel) return;
     if (rel.tag_name) {
       document.getElementById('verPill').textContent = 'Актуальный релиз ' + rel.tag_name;
     }
@@ -854,9 +886,13 @@ fetch('https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest')
     };
     (rel.assets || []).forEach(a => {
       const elId = map[a.name];
-      if (elId && a.browser_download_url) {
-        document.getElementById(elId).href = a.browser_download_url;
-      }
+      if (!elId || !a.browser_download_url) return;
+      try {
+        const u = new URL(a.browser_download_url);
+        if (u.protocol === 'https:' && u.hostname === 'github.com' && u.pathname.startsWith('/ortailss/mir-wallet-hw3/releases/download/')) {
+          document.getElementById(elId).href = u.href;
+        }
+      } catch (e) {}
     });
   }).catch(() => {});
 </script>

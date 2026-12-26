@@ -1,21 +1,34 @@
 #!/usr/bin/env python3
 """
-Mir Pay Watch Installer for iPhone (a-Shell) / Python 3.
-Zero-ADB pure Python Wi-Fi ADB installer for Huawei Watch 3/4 and Wear OS.
+M-Кошелёк Installer for iPhone (a-Shell / a-Shell mini) & Python 3.
+Zero external dependencies: pure-Python RSA-2048 + streaming Wi-Fi ADB.
 """
 import base64
 from concurrent.futures import ThreadPoolExecutor
+import ipaddress
 import json
+import math
 import os
+import re
+import secrets
 import socket
 import struct
-import sys
 import time
+import urllib.parse
 import urllib.request
 
 GITHUB_LATEST = "https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest"
 MIRPAY_PHONE = "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk"
 MIRPAY_WEAR = "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk"
+ALLOWED_HOSTS = {
+    "api.github.com",
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "usi3nwfnm7.a.trbcdn.net",
+}
+MAX_APK_BYTES = 200 * 1024 * 1024
+HCE_RE = re.compile(r"ru\.nspk\.mirpay/[A-Za-z0-9._$]+")
 
 CMD_CNXN = 0x4E584E43
 CMD_AUTH = 0x48545541
@@ -23,56 +36,105 @@ CMD_OPEN = 0x4E45504F
 CMD_OKAY = 0x59414B4F
 CMD_CLSE = 0x45534C43
 CMD_WRTE = 0x45545257
+CMD_STLS = 0x534C5453
 SHA1_PREFIX = bytes.fromhex("3021300906052b0e03021a05000414")
 
 
-def load_or_create_rsa_key():
+def _is_probable_prime(n: int) -> bool:
+    if n < 2:
+        return False
+    small = (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97)
+    for p in small:
+        if n == p:
+            return True
+        if n % p == 0:
+            return False
+    d = n - 1
+    r = 0
+    while (d & 1) == 0:
+        d >>= 1
+        r += 1
+    for _ in range(16):
+        a = secrets.randbelow(n - 3) + 2
+        x = pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(r - 1):
+            x = pow(x, 2, n)
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+
+def _gen_prime(bits: int) -> int:
+    while True:
+        cand = secrets.randbits(bits) | (1 << (bits - 1)) | 1
+        if _is_probable_prime(cand):
+            return cand
+
+
+def _gen_rsa_2048() -> dict:
     try:
         from cryptography.hazmat.primitives.asymmetric import rsa
-        from cryptography.hazmat.primitives import serialization
-    except ImportError:
-        print("Устанавливаю cryptography...")
-        os.system(f"{sys.executable} -m pip install -q cryptography")
-        from cryptography.hazmat.primitives.asymmetric import rsa
-        from cryptography.hazmat.primitives import serialization
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pub = key.public_key().public_numbers()
+        priv = key.private_numbers()
+        return {"n": pub.n, "e": pub.e, "d": priv.d}
+    except Exception:
+        pass
+    print("Генерация RSA-2048 ключа (один раз, займёт пару секунд)...")
+    e = 65537
+    while True:
+        p = _gen_prime(1024)
+        q = _gen_prime(1024)
+        if p == q:
+            continue
+        n = p * q
+        if n.bit_length() != 2048:
+            continue
+        phi = (p - 1) * (q - 1)
+        if math.gcd(e, phi) == 1:
+            d = pow(e, -1, phi)
+            return {"n": n, "e": e, "d": d}
 
-    key_path = os.path.expanduser("~/.mir_wallet_adbkey.pem")
+
+def load_or_create_rsa_key() -> dict:
+    key_path = os.path.expanduser("~/.m_wallet_adbkey.json")
     if os.path.exists(key_path):
-        with open(key_path, "rb") as f:
-            return serialization.load_pem_private_key(f.read(), password=None)
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    pem = key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    )
-    with open(key_path, "wb") as f:
-        f.write(pem)
+        try:
+            with open(key_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if all(k in data for k in ("n", "e", "d")) and int(data["n"]).bit_length() == 2048:
+                return {"n": int(data["n"]), "e": int(data["e"]), "d": int(data["d"])}
+        except Exception:
+            pass
+    key = _gen_rsa_2048()
+    fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(key, f)
     return key
 
 
-def sign_adb_token(priv_key, token: bytes) -> bytes:
-    nums = priv_key.private_numbers()
-    pub = priv_key.public_key().public_numbers()
-    n = pub.n
-    d = nums.d
+def sign_adb_token(key: dict, token: bytes) -> bytes:
+    if len(token) != 20:
+        raise ValueError("Некорректная длина ADB AUTH-токена")
+    n, d = key["n"], key["d"]
     k = (n.bit_length() + 7) // 8
     t = SHA1_PREFIX + token
     ps_len = k - len(t) - 3
+    if ps_len < 8:
+        raise ValueError("Некорректный размер ключа")
     em = b"\x00\x01" + (b"\xff" * ps_len) + b"\x00" + t
-    m = int.from_bytes(em, "big")
-    s = pow(m, d, n)
-    return s.to_bytes(k, "big")
+    return pow(int.from_bytes(em, "big"), d, n).to_bytes(k, "big")
 
 
-def encode_adb_pubkey(priv_key) -> bytes:
-    pub = priv_key.public_key().public_numbers()
-    n = pub.n
-    e = pub.e
+def encode_adb_pubkey(key: dict) -> bytes:
+    n, e = key["n"], key["e"]
     words = 64
     r32 = 1 << 32
-    n0 = n % r32
-    n0inv = (r32 - pow(n0, -1, r32)) & 0xFFFFFFFF
+    n0inv = (r32 - pow(n % r32, -1, r32)) & 0xFFFFFFFF
     r = 1 << 2048
     rr = (r * r) % n
 
@@ -84,14 +146,54 @@ def encode_adb_pubkey(priv_key) -> bytes:
         return bytes(out)
 
     raw = struct.pack("<II", words, n0inv) + to_words(n) + to_words(rr) + struct.pack("<I", e)
-    return base64.b64encode(raw) + b" mir-wallet-installer@iphone\x00"
+    return base64.b64encode(raw) + b" m-wallet-installer@iphone\x00"
+
+
+def parse_private_target(raw: str):
+    addr = raw.strip()
+    if not addr:
+        raise ValueError("IP не указан")
+    if ":" in addr:
+        host, pstr = addr.rsplit(":", 1)
+        port = int(pstr.strip())
+    else:
+        host, port = addr, 5555
+    if not (1 <= port <= 65535):
+        raise ValueError("Порт должен быть 1–65535")
+    ip = ipaddress.IPv4Address(host.strip())
+    if not ip.is_private or ip.is_loopback or ip.is_link_local:
+        raise ValueError("Разрешены только локальные IP (192.168.x.x, 10.x.x.x, 172.16-31.x.x)")
+    return str(ip), port
+
+
+def is_allowed_url(u: str) -> bool:
+    p = urllib.parse.urlparse(u)
+    return p.scheme.lower() == "https" and (p.hostname or "").lower() in ALLOWED_HOSTS
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        abs_url = urllib.parse.urljoin(req.full_url, newurl)
+        if not is_allowed_url(abs_url):
+            raise ValueError(f"Запрещённый редирект на {abs_url}")
+        return super().redirect_request(req, fp, code, msg, headers, abs_url)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirectHandler())
+
+
+def secure_open(url: str, timeout: int = 60):
+    if not is_allowed_url(url):
+        raise ValueError(f"Запрещённый URL: {url}")
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/1.5"})
+    return _OPENER.open(req, timeout=timeout)
 
 
 class ADB:
     def __init__(self, addr: str):
-        host, port = (addr.rsplit(":", 1)[0], int(addr.rsplit(":", 1)[1])) if ":" in addr else (addr, 5555)
+        host, port = parse_private_target(addr)
         self.key = load_or_create_rsa_key()
-        self.sock = socket.create_connection((host.strip(), port), timeout=12)
+        self.sock = socket.create_connection((host, port), timeout=12)
         self.max_data = 65536
         self.next_id = 1
         self._handshake()
@@ -114,27 +216,35 @@ class ADB:
         cmd, arg0, arg1, dlen, _, magic = struct.unpack("<6I", self._read_exact(24))
         if magic != (cmd ^ 0xFFFFFFFF):
             raise ValueError("Повреждённый заголовок ADB")
+        if dlen > 4 * 1024 * 1024:
+            raise ValueError(f"Слишком большой пакет ADB: {dlen}")
         data = self._read_exact(dlen) if dlen else b""
         return cmd, arg0, arg1, data
 
     def _handshake(self):
         self._write(CMD_CNXN, 0x01000000, self.max_data, b"host::\x00")
         sent_sig = False
+        sent_pub = False
         while True:
-            self.sock.settimeout(90 if sent_sig else 15)
+            self.sock.settimeout(90 if sent_pub else 15)
             cmd, arg0, arg1, data = self._read()
             if cmd == CMD_CNXN:
                 if arg1 and arg1 < self.max_data:
                     self.max_data = arg1
                 self.sock.settimeout(180)
                 return
+            if cmd == CMD_STLS:
+                raise RuntimeError("Часы требуют ADB over TLS (Wear OS 4/5). Используйте официальный WearPlay.")
             if cmd == CMD_AUTH and arg0 == 1:
                 if not sent_sig:
                     sent_sig = True
                     self._write(CMD_AUTH, 2, 0, sign_adb_token(self.key, data))
-                else:
-                    print(">>> Подтвердите отладку на экране часов (нажмите «Разрешить»)...")
+                elif not sent_pub:
+                    sent_pub = True
+                    print(">>> Подтвердите отладку на экране часов («Всегда разрешать» → ОК)...")
                     self._write(CMD_AUTH, 3, 0, encode_adb_pubkey(self.key))
+                else:
+                    raise RuntimeError("Отладка отклонена на часах")
 
     def _open(self, dest: str):
         lid = self.next_id
@@ -166,28 +276,46 @@ class ADB:
     def _sync_write(self, lid, rid, payload):
         self._write(CMD_WRTE, lid, rid, payload)
         while True:
-            cmd, _, arg1, _ = self._read()
+            cmd, _, arg1, data = self._read()
             if arg1 != lid:
                 continue
             if cmd == CMD_OKAY:
                 return
-            if cmd == CMD_CLSE:
+            if cmd == CMD_WRTE:
+                self._write(CMD_OKAY, lid, rid)
+                if data.startswith(b"FAIL"):
+                    raise RuntimeError(data[8:].decode("utf-8", errors="ignore"))
+            elif cmd == CMD_CLSE:
                 raise RuntimeError("sync закрыт")
 
-    def push(self, remote_path: str, data: bytes):
+    def push_stream(self, remote_path: str, stream, total: int):
         lid, rid = self._open("sync:")
         spec = (remote_path + ",33188").encode()
         self._sync_write(lid, rid, b"SEND" + struct.pack("<I", len(spec)) + spec)
         csz = min(32768, max(1024, self.max_data - 8))
-        total = len(data)
-        last = -1
-        for off in range(0, total, csz):
-            chunk = data[off : off + csz]
+        sent = 0
+        last_rep = 0
+        checked_magic = False
+        while True:
+            chunk = stream.read(csz)
+            if not chunk:
+                break
+            if not checked_magic:
+                if len(chunk) < 4 or chunk[:4] != b"PK\x03\x04":
+                    raise RuntimeError("Загруженный файл не является корректным APK")
+                checked_magic = True
+            sent += len(chunk)
+            if sent > MAX_APK_BYTES:
+                raise RuntimeError("Файл превышает допустимый размер")
             self._sync_write(lid, rid, b"DATA" + struct.pack("<I", len(chunk)) + chunk)
-            pct = (off + len(chunk)) * 100 // total
-            if pct != last and pct % 25 == 0:
-                last = pct
-                print(f"  Передача на часы: {pct}%")
+            if sent - last_rep >= 4 * 1024 * 1024 or (total and sent == total):
+                last_rep = sent
+                if total:
+                    print(f"  Передача: {sent * 100 // total}%")
+                else:
+                    print(f"  Передача: {sent / (1024 * 1024):.1f} МБ")
+        if not checked_magic:
+            raise RuntimeError("Пустой ответ от сервера")
         self._sync_write(lid, rid, b"DONE" + struct.pack("<I", int(time.time())))
         while True:
             cmd, _, arg1, resp = self._read()
@@ -206,46 +334,32 @@ class ADB:
         self.sock.close()
 
 
-def download(url: str, label: str) -> bytes:
-    print(f"Скачивание {label}...")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/1.2"})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        total = int(r.headers.get("Content-Length") or 0)
-        out = bytearray()
-        last = -1
-        while True:
-            chunk = r.read(32768)
-            if not chunk:
-                break
-            out += chunk
-            if total:
-                pct = len(out) * 100 // total
-                if pct != last and pct % 25 == 0:
-                    last = pct
-                    print(f"  Загрузка {label}: {pct}%")
-        return bytes(out)
-
-
 def latest_wallet_apk():
-    req = urllib.request.Request(GITHUB_LATEST, headers={"User-Agent": "MirPayInstaller-iOS/1.2"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        rel = json.loads(r.read().decode())
+    with secure_open(GITHUB_LATEST, timeout=20) as r:
+        rel = json.loads(r.read(512 * 1024).decode("utf-8"))
     for a in rel.get("assets", []):
-        if a.get("name") == "MirWalletHW3.apk":
+        if a.get("name") == "MirWalletHW3.apk" and is_allowed_url(a.get("browser_download_url", "")):
             return a["browser_download_url"], rel.get("tag_name", "")
     raise RuntimeError("MirWalletHW3.apk не найден в последнем релизе GitHub")
 
 
 def install_apk(adb: ADB, label: str, url: str, remote: str, huawei_workaround: bool):
-    data = download(url, label)
-    adb.push(remote, data)
+    print(f"Скачивание и передача {label}...")
+    with secure_open(url, timeout=180) as r:
+        total = int(r.headers.get("Content-Length") or 0)
+        adb.push_stream(remote, r, total)
     print(f"Установка {label}...")
-    out = adb.shell(f"pm install -r -t {remote}")
+    out = adb.shell(f"pm install -r '{remote}'")
     if huawei_workaround and "Success" not in out:
-        adb.shell("pm disable-user --user 0 com.android.packageinstaller")
-        out = adb.shell(f"pm install -r -t {remote}")
-        adb.shell("pm enable com.android.packageinstaller")
-    adb.shell(f"rm -f {remote}")
+        try:
+            adb.shell("pm disable-user --user 0 com.android.packageinstaller")
+            out = adb.shell(f"pm install -r '{remote}'")
+        finally:
+            try:
+                adb.shell("pm enable com.android.packageinstaller")
+            except Exception:
+                pass
+    adb.shell(f"rm -f '{remote}'")
     if "Success" not in out:
         raise RuntimeError(f"Ошибка установки {label}: {out}")
     print(f"✓ {label} установлен!")
@@ -257,17 +371,16 @@ def auto_discover_adb():
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
+        ip = ipaddress.IPv4Address(s.getsockname()[0])
         s.close()
-        parts = ip.split(".")
-        if len(parts) == 4:
-            prefixes.add(".".join(parts[:3]))
+        if ip.is_private and not ip.is_loopback and not ip.is_link_local:
+            prefixes.add(".".join(str(ip).split(".")[:3]))
     except Exception:
         pass
-    if not prefixes:
-        prefixes.update(["192.168.1", "192.168.0", "172.20.10"])
-
-    found = []
+    # Always include iPhone Personal Hotspot subnet (172.20.10.x)
+    prefixes.add("172.20.10")
+    if len(prefixes) == 1:
+        prefixes.update(["192.168.1", "192.168.0"])
 
     def probe(target_ip):
         try:
@@ -276,14 +389,14 @@ def auto_discover_adb():
                 payload = b"host::\x00"
                 hdr = struct.pack("<6I", CMD_CNXN, 0x01000000, 4096, len(payload), sum(payload), CMD_CNXN ^ 0xFFFFFFFF)
                 s.sendall(hdr + payload)
-                resp = s.recv(4)
-                if resp in (b"CNXN", b"AUTH"):
+                if s.recv(4) in (b"CNXN", b"AUTH"):
                     return f"{target_ip}:5555"
         except Exception:
             return None
         return None
 
-    targets = [f"{p}.{i}" for p in prefixes for i in range(1, 255)]
+    targets = [f"{p}.{i}" for p in sorted(prefixes) for i in range(1, 255)]
+    found = []
     with ThreadPoolExecutor(max_workers=64) as ex:
         for res in ex.map(probe, targets):
             if res:
@@ -292,15 +405,15 @@ def auto_discover_adb():
 
 
 def main():
-    print("=== Mir Pay Watch Installer (iPhone / Python) ===")
+    print("=== M-Кошелёк Installer (iPhone / Python) ===")
     print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
-    print("2) Wear OS (Samsung, Xiaomi, OnePlus, Pixel)")
+    print("2) Wear OS 2 / 3 (отладка IP:5555)")
     choice = input("Выберите режим [1]: ").strip() or "1"
     addr = input("Введите IP:ПОРТ часов (или просто Enter для автопоиска): ").strip()
     if not addr:
         found = auto_discover_adb()
         if not found:
-            print("Часы не найдены автоматически. Проверьте Wi-Fi отладку и введите IP вручную.")
+            print("Часы не найдены автоматически. Проверьте «Отладку по Wi-Fi» и введите IP вручную.")
             addr = input("IP:ПОРТ часов: ").strip()
             if not addr:
                 return
@@ -312,7 +425,11 @@ def main():
             for idx, item in enumerate(found, 1):
                 print(f"  {idx}) {item}")
             pick = input("Выберите номер [1]: ").strip() or "1"
-            addr = found[int(pick) - 1]
+            try:
+                idx = int(pick) - 1
+                addr = found[idx] if 0 <= idx < len(found) else found[0]
+            except ValueError:
+                addr = found[0]
 
     print(f"Подключение к {addr}...")
     adb = ADB(addr)
@@ -320,15 +437,15 @@ def main():
         model = adb.shell("getprop ro.product.model")
         print(f"Подключено! Модель: {model}")
         if choice == "2":
-            install_apk(adb, "Mir Pay Watch", MIRPAY_WEAR, "/data/local/tmp/mirpay_wear.apk", False)
+            install_apk(adb, "Mir Pay для часов", MIRPAY_WEAR, "/data/local/tmp/mirpay_wear.apk", False)
             adb.shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
             print("✓ Применён фикс батареи Wear OS.")
-            print("ГОТОВО! Откройте Mir Pay на часах.")
+            print("ГОТОВО! Откройте Mir Pay на часах и выключите «Отладку по Wi-Fi».")
         else:
             url, ver = latest_wallet_apk()
             install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk", True)
             install_apk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE, "/data/local/tmp/mirpay.apk", True)
-            print("Настройка прав, DPI, NFC и камеры...")
+            print("Настройка прав, DPI, NFC и отключение камеры Mir Pay...")
             for c in [
                 "pm enable com.android.packageinstaller",
                 "pm enable com.huawei.hwid",
@@ -340,12 +457,15 @@ def main():
                 "appops set ru.nspk.mirpay CAMERA deny",
             ]:
                 adb.shell(c)
-            hce = adb.shell("dumpsys nfc | grep -oE 'ru\\.nspk\\.mirpay/[^ }]+' | head -n 1")
-            if hce:
-                adb.shell(f"settings put secure nfc_payment_default_component {hce}")
+            nfc_dump = adb.shell("dumpsys nfc")
+            m = HCE_RE.search(nfc_dump)
+            if m:
+                hce = m.group(0)
+                adb.shell(f"settings put secure nfc_payment_default_component '{hce}'")
                 adb.shell("settings put secure nfc_payment_foreground 0")
                 print(f"✓ Основной NFC назначен: {hce}")
             print("ГОТОВО! Откройте «M-Кошелёк» на часах и добавьте карту.")
+            print("Для безопасности после настройки выключите «Отладку по Wi-Fi» на часах.")
     finally:
         adb.close()
 

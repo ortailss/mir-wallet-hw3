@@ -3,7 +3,6 @@ package ru.hw3.mirpaywallet;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Process;
-import android.provider.Settings;
 import android.view.Display;
 
 import java.lang.reflect.InvocationTargetException;
@@ -36,8 +35,7 @@ public final class DpiHelper {
 
     public static Result setDpi(Context ctx, int targetDpi) {
         if (!hasWriteSecureSettings(ctx)) {
-            return new Result(false, "Нужна команда в Bugjaeger:\npm grant " + ctx.getPackageName()
-                    + " android.permission.WRITE_SECURE_SETTINGS");
+            return new Result(false, "Нет прав DPI. Запустите установщик M-Кошелёк с галочкой прав.");
         }
         try {
             Object wm = getWindowManagerService();
@@ -52,8 +50,7 @@ public final class DpiHelper {
                 m2.invoke(wm, Display.DEFAULT_DISPLAY, targetDpi);
                 return new Result(true, "DPI: " + targetDpi);
             }
-            Settings.Secure.putString(ctx.getContentResolver(), "display_density_forced", String.valueOf(targetDpi));
-            return new Result(true, "DPI записан: " + targetDpi);
+            return new Result(false, "Смена DPI не поддерживается на этой прошивке");
         } catch (Throwable t) {
             return new Result(false, formatError(t));
         }
@@ -61,8 +58,7 @@ public final class DpiHelper {
 
     public static Result resetDpi(Context ctx) {
         if (!hasWriteSecureSettings(ctx)) {
-            return new Result(false, "Нужна команда в Bugjaeger:\npm grant " + ctx.getPackageName()
-                    + " android.permission.WRITE_SECURE_SETTINGS");
+            return new Result(false, "Нет прав DPI. Запустите установщик M-Кошелёк с галочкой прав.");
         }
         try {
             Object wm = getWindowManagerService();
@@ -77,8 +73,7 @@ public final class DpiHelper {
                 m2.invoke(wm, Display.DEFAULT_DISPLAY);
                 return new Result(true, "DPI сброшен");
             }
-            Settings.Secure.putString(ctx.getContentResolver(), "display_density_forced", "");
-            return new Result(true, "DPI сброшен");
+            return new Result(false, "Сброс DPI не поддерживается на этой прошивке");
         } catch (Throwable t) {
             return new Result(false, formatError(t));
         }
@@ -87,11 +82,11 @@ public final class DpiHelper {
     private static String formatError(Throwable t) {
         Throwable cause = (t instanceof InvocationTargetException && t.getCause() != null)
                 ? t.getCause() : t;
+        if (cause instanceof NoSuchMethodException || cause instanceof NoSuchFieldException) {
+            return "Нужны системные права (запустите установщик M-Кошелёк)";
+        }
         String cls = cause.getClass().getSimpleName();
         String msg = cause.getMessage();
-        if (cause instanceof NoSuchMethodException || cause instanceof NoSuchFieldException) {
-            return "Выполните в Bugjaeger:\nsettings put global hidden_api_policy 1";
-        }
         return "Ошибка DPI: " + cls + (msg != null ? " (" + msg + ")" : "");
     }
 

@@ -1,10 +1,11 @@
 build/
 installer-android/build/
 dist/
+__pycache__/
+.env.local
 *.jks
 *.keystore
 *.apk
 *.idsig
 *.exe
 hw3-installer-*
-__pycache__/

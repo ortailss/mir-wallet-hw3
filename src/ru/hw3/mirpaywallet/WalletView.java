@@ -24,6 +24,9 @@ public final class WalletView extends View {
     private Listener listener;
     private float downX = 0f;
     private float downY = 0f;
+    private boolean shadersDirty = true;
+    private int lastW = 0;
+    private int lastH = 0;
     private Prefs.CardTheme theme = Prefs.THEMES[0];
     private MirPayHelper.Status status = MirPayHelper.Status.READY;
     private boolean dpiModified = false;
@@ -93,7 +96,14 @@ public final class WalletView extends View {
 
     public void setTheme(Prefs.CardTheme theme) {
         this.theme = theme;
+        this.shadersDirty = true;
         invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        shadersDirty = true;
     }
 
     public void setStatus(MirPayHelper.Status status, boolean dpiModified) {
@@ -124,10 +134,21 @@ public final class WalletView extends View {
         float cx = w * 0.5f;
         float cy = h * 0.5f;
 
-        // 1. Pure black AMOLED background + subtle radial glow
+        // 1. Pure black AMOLED background + cached radial glow
         c.drawColor(Color.BLACK);
-        int glowColor = (theme.accentColor & 0x00FFFFFF) | 0x33000000;
-        bgGlowPaint.setShader(new RadialGradient(cx, cy, size * 0.48f, glowColor, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+        if (shadersDirty || w != lastW || h != lastH) {
+            lastW = w;
+            lastH = h;
+            shadersDirty = false;
+            int glowColor = (theme.accentColor & 0x00FFFFFF) | 0x33000000;
+            bgGlowPaint.setShader(new RadialGradient(cx, cy, size * 0.48f, glowColor, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            float cw = size * 0.68f;
+            float ch = cw * 0.56f;
+            float cTop = cy - ch * 0.52f;
+            cardPaint.setShader(new LinearGradient(
+                    cx - cw * 0.5f, cTop, cx + cw * 0.5f, cTop + ch,
+                    theme.colorStart, theme.colorEnd, Shader.TileMode.CLAMP));
+        }
         c.drawCircle(cx, cy, size * 0.48f, bgGlowPaint);
 
         // 2. Outer circular progress ring along watch bezel
@@ -181,13 +202,19 @@ public final class WalletView extends View {
             }
         }
 
-        float statusTextSize = size * 0.048f;
+        float statusTextSize = size * 0.045f;
         textPaint.setTextSize(statusTextSize);
         textPaint.setTextAlign(Paint.Align.CENTER);
+        float maxPillW = size * 0.55f;
         float textW = textPaint.measureText(statusText);
-        float pillH = size * 0.105f;
-        float pillW = Math.min(size * 0.62f, textW + size * 0.14f);
-        float pillTop = cy - size * 0.345f;
+        if (textW + size * 0.13f > maxPillW && textW > 0) {
+            statusTextSize *= (maxPillW - size * 0.13f) / textW;
+            textPaint.setTextSize(statusTextSize);
+            textW = textPaint.measureText(statusText);
+        }
+        float pillH = size * 0.098f;
+        float pillW = Math.min(maxPillW, textW + size * 0.13f);
+        float pillTop = cy - size * 0.34f;
         statusRect.set(cx - pillW * 0.5f, pillTop, cx + pillW * 0.5f, pillTop + pillH);
 
         pillPaint.setColor(pillBg);
@@ -207,10 +234,6 @@ public final class WalletView extends View {
         float cardTop = cy - cardH * 0.52f;
         cardRect.set(cx - cardW * 0.5f, cardTop, cx + cardW * 0.5f, cardTop + cardH);
         float cardCorner = size * 0.045f;
-
-        cardPaint.setShader(new LinearGradient(
-                cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
-                theme.colorStart, theme.colorEnd, Shader.TileMode.CLAMP));
         c.drawRoundRect(cardRect, cardCorner, cardCorner, cardPaint);
 
         // Signature bank accent stripe along top-left edge of card
@@ -299,11 +322,11 @@ public final class WalletView extends View {
         Paint.FontMetrics tfm = textPaint.getFontMetrics();
         c.drawText(secondsLeft + "с", cx, bottomY - (tfm.ascent + tfm.descent) * 0.5f, textPaint);
 
-        // Hint under timer
+        // Hint under timer (positioned safely inside the circular bezel chord)
         subTextPaint.setTextAlign(Paint.Align.CENTER);
-        subTextPaint.setTextSize(size * 0.036f);
+        subTextPaint.setTextSize(size * 0.032f);
         subTextPaint.setColor(0x88FFFFFF);
-        c.drawText("поднесите к терминалу", cx, cy + size * 0.425f, subTextPaint);
+        c.drawText("к терминалу", cx, cy + size * 0.408f, subTextPaint);
     }
 
     @Override
