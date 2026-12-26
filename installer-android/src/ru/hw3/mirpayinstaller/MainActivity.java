@@ -35,6 +35,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -42,6 +43,8 @@ import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
@@ -509,31 +512,102 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    @SuppressWarnings("deprecation")
     private void verifyApkCert(File apkFile, String expectedPkg, String expectedCertSha256) throws Exception {
         PackageManager pm = getApplicationContext().getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28
-                ? PackageManager.GET_SIGNING_CERTIFICATES
-                : PackageManager.GET_SIGNATURES;
-        PackageInfo pi = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
-        if (pi == null) throw new SecurityException("Повреждённый APK или отсутствует подпись");
+        PackageInfo pi = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
+        if (pi == null) throw new SecurityException("Повреждённый APK");
         if (!expectedPkg.equals(pi.packageName)) {
             throw new SecurityException("Неожиданный пакет APK: " + pi.packageName);
         }
-        Signature[] sigs = null;
-        if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
-            SigningInfo si = pi.signingInfo;
-            sigs = si.hasMultipleSigners() ? si.getApkContentsSigners() : si.getSigningCertificateHistory();
-        } else {
-            sigs = pi.signatures;
+
+        // Parse APK Signing Block (v2/v3) directly — immune to EMUI/Android 9-10 getPackageArchiveInfo bugs
+        byte[] block;
+        try (RandomAccessFile raf = new RandomAccessFile(apkFile, "r")) {
+            long size = raf.length();
+            int tailLen = (int) Math.min(size, 65557L);
+            byte[] tail = new byte[tailLen];
+            raf.seek(size - tailLen);
+            raf.readFully(tail);
+            int eocd = -1;
+            for (int i = tailLen - 22; i >= 0; i--) {
+                if (tail[i] == 0x50 && tail[i + 1] == 0x4b && tail[i + 2] == 0x05 && tail[i + 3] == 0x06) {
+                    int clen = (tail[i + 20] & 0xff) | ((tail[i + 21] & 0xff) << 8);
+                    if (i + 22 + clen == tailLen) {
+                        eocd = i;
+                        break;
+                    }
+                }
+            }
+            if (eocd < 0) throw new SecurityException("Не найден ZIP EOCD в APK");
+            long cdOffset = ByteBuffer.wrap(tail, eocd + 16, 4).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xffffffffL;
+            if (cdOffset < 32 || cdOffset > size) throw new SecurityException("Некорректный APK Central Directory");
+
+            byte[] footer = new byte[24];
+            raf.seek(cdOffset - 24);
+            raf.readFully(footer);
+            if (!"APK Sig Block 42".equals(new String(footer, 8, 16, StandardCharsets.US_ASCII))) {
+                throw new SecurityException("APK не содержит подпись v2/v3");
+            }
+            long blockSize = ByteBuffer.wrap(footer, 0, 8).order(ByteOrder.LITTLE_ENDIAN).getLong();
+            if (blockSize < 24 || blockSize > 4L * 1024L * 1024L || cdOffset - blockSize - 8 < 0) {
+                throw new SecurityException("Некорректный размер APK Signing Block");
+            }
+            block = new byte[(int) (blockSize + 8)];
+            raf.seek(cdOffset - blockSize - 8);
+            raf.readFully(block);
+            if (ByteBuffer.wrap(block, 0, 8).order(ByteOrder.LITTLE_ENDIAN).getLong() != blockSize) {
+                throw new SecurityException("Повреждён APK Signing Block");
+            }
         }
-        if (sigs == null || sigs.length == 0) throw new SecurityException("APK не подписан");
+
+        ByteBuffer bb = ByteBuffer.wrap(block).order(ByteOrder.LITTLE_ENDIAN);
         MessageDigest md = MessageDigest.getInstance("SHA-256");
-        for (Signature s : sigs) {
-            byte[] d = md.digest(s.toByteArray());
-            StringBuilder hex = new StringBuilder(64);
-            for (byte b : d) hex.append(String.format(Locale.US, "%02x", b & 0xff));
-            if (expectedCertSha256.equalsIgnoreCase(hex.toString())) return;
+        int pos = 8;
+        int end = block.length - 24;
+        while (pos + 12 <= end) {
+            long pairLenL = bb.getLong(pos);
+            pos += 8;
+            if (pairLenL < 4 || pos + pairLenL > end) break;
+            int pairLen = (int) pairLenL;
+            int id = bb.getInt(pos);
+            int valOff = pos + 4;
+            int valEnd = pos + pairLen;
+            pos = valEnd;
+            if (id != 0x7109871a && id != 0xf05368c0) continue;
+
+            if (valOff + 4 > valEnd) continue;
+            int signersLen = bb.getInt(valOff);
+            int sp = valOff + 4;
+            int sEnd = Math.min(valEnd, sp + signersLen);
+            while (sp + 4 <= sEnd) {
+                int signerLen = bb.getInt(sp);
+                sp += 4;
+                if (signerLen < 4 || sp + signerLen > sEnd) break;
+                int signerEnd = sp + signerLen;
+                int sdLen = bb.getInt(sp);
+                int sdp = sp + 4;
+                sp = signerEnd;
+                if (sdLen < 8 || sdp + sdLen > signerEnd) continue;
+                int sdEnd = sdp + sdLen;
+                int digestsLen = bb.getInt(sdp);
+                int cp = sdp + 4 + digestsLen;
+                if (digestsLen < 0 || cp + 4 > sdEnd) continue;
+                int certsLen = bb.getInt(cp);
+                cp += 4;
+                int cEnd = Math.min(sdEnd, cp + certsLen);
+                while (cp + 4 <= cEnd) {
+                    int certLen = bb.getInt(cp);
+                    cp += 4;
+                    if (certLen <= 0 || cp + certLen > cEnd) break;
+                    md.reset();
+                    md.update(block, cp, certLen);
+                    byte[] d = md.digest();
+                    StringBuilder hex = new StringBuilder(64);
+                    for (byte b : d) hex.append(String.format(Locale.US, "%02x", b & 0xff));
+                    if (expectedCertSha256.equalsIgnoreCase(hex.toString())) return;
+                    cp += certLen;
+                }
+            }
         }
         throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
     }
