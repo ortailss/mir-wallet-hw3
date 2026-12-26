@@ -661,7 +661,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">curl -fsSL --proto '=https' --tlsv1.2 https://ortailss.github.io/mir-wallet-hw3/iphone-install.py -o install.py &amp;&amp; python3 install.py</pre>
+      <pre id="iosCmd">python3 -c "exec(__import__('urllib.request').urlopen('https://ortailss.github.io/mir-wallet-hw3/iphone-install.py').read().decode())"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>
