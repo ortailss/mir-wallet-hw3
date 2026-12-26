@@ -1,4 +1,4 @@
-# Mir Кошелёк — Mir Pay Watch Hub (Huawei Watch 3 / 4 & Wear OS)
+# M-Кошелёк — Mir Pay Watch Hub (Huawei Watch 3 / 4 & Wear OS)
 
 Сайт с установщиком и инструкциями: **https://ortailss.github.io/mir-wallet-hw3/**
 

@@ -7,3 +7,4 @@ dist/
 *.idsig
 *.exe
 hw3-installer-*
+__pycache__/

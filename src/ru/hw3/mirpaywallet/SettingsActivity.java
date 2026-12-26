@@ -52,7 +52,7 @@ public final class SettingsActivity extends Activity {
         root.setPadding(padH, padV, padH, padV);
 
         TextView title = new TextView(this);
-        title.setText("Mir Кошелёк");
+        title.setText("M-Кошелёк");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -276,7 +276,7 @@ public final class SettingsActivity extends Activity {
         }
         if (!checkingSelf) {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить Кошелёк (v" + (myVer != null ? myVer : "1.1.0") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "1.3.0") + ")");
         }
     }
 

@@ -187,10 +187,10 @@ func runHuawei(adb *ADBClient, req installReq) {
 	if req.InstallWallet {
 		walletURL, ver, err := fetchLatestWalletAPK()
 		if err != nil {
-			state.logf("ОШИБКА поиска Mir Кошелёк на GitHub: %v", err)
+			state.logf("ОШИБКА поиска M-Кошелёк на GitHub: %v", err)
 			return
 		}
-		if err := installAPK("Mir Кошелёк "+ver, walletURL, "/data/local/tmp/mirwallet.apk"); err != nil {
+		if err := installAPK("M-Кошелёк "+ver, walletURL, "/data/local/tmp/mirwallet.apk"); err != nil {
 			state.logf("ОШИБКА: %v", err)
 			return
 		}
@@ -227,12 +227,12 @@ func runHuawei(adb *ADBClient, req installReq) {
 			_, _ = adb.Shell("settings put secure nfc_payment_foreground 0")
 			state.logf("✓ Основной NFC-сервис назначен: %s", hce)
 		} else {
-			state.logf("ℹ Назначьте Mir Pay основным NFC в настройках «Mir Кошелёк» на часах.")
+			state.logf("ℹ Назначьте Mir Pay основным NFC в настройках «M-Кошелёк» на часах.")
 		}
 	}
 
 	state.logf("===================================================")
-	state.logf("ГОТОВО! Откройте «Mir Кошелёк» на часах, назначьте его на нижнюю кнопку и добавьте карту через «Mir Pay в 160 DPI».")
+	state.logf("ГОТОВО! Откройте «M-Кошелёк» на часах, назначьте его на нижнюю кнопку и добавьте карту через «Mir Pay в 160 DPI».")
 }
 
 func runWearOS(adb *ADBClient, req installReq) {

@@ -252,7 +252,7 @@ def install_apk(adb: ADB, label: str, url: str, remote: str, huawei_workaround: 
 
 def main():
     print("=== Mir Pay Watch Installer (iPhone / Python) ===")
-    print("1) Huawei Watch 3 / 4 (HarmonyOS + Mir Кошелёк)")
+    print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
     print("2) Wear OS (Samsung, Xiaomi, OnePlus, Pixel)")
     choice = input("Выберите режим [1]: ").strip() or "1"
     addr = input("Введите IP:ПОРТ часов (например 192.168.1.42:5555): ").strip()
@@ -272,7 +272,7 @@ def main():
             print("ГОТОВО! Откройте Mir Pay на часах.")
         else:
             url, ver = latest_wallet_apk()
-            install_apk(adb, f"Mir Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk", True)
+            install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk", True)
             install_apk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE, "/data/local/tmp/mirpay.apk", True)
             print("Настройка прав, DPI, NFC и камеры...")
             for c in [
@@ -291,7 +291,7 @@ def main():
                 adb.shell(f"settings put secure nfc_payment_default_component {hce}")
                 adb.shell("settings put secure nfc_payment_foreground 0")
                 print(f"✓ Основной NFC назначен: {hce}")
-            print("ГОТОВО! Откройте «Mir Кошелёк» на часах и добавьте карту.")
+            print("ГОТОВО! Откройте «M-Кошелёк» на часах и добавьте карту.")
     finally:
         adb.close()
 

@@ -134,7 +134,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams optLp = matchWrap();
         optLp.topMargin = dp(12);
         optsHuawei.setLayoutParams(optLp);
-        chkWallet = makeCheck("Установить Mir Кошелёк (последний релиз GitHub)", true);
+        chkWallet = makeCheck("Установить M-Кошелёк (последний релиз GitHub)", true);
         chkMirPhone = makeCheck("Установить официальный Mir Pay (CDN НСПК)", true);
         chkPerms = makeCheck("Выдать права DPI/NFC/обновлений + запретить камеру", true);
         optsHuawei.addView(chkWallet);
@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
                 } else {
                     if (doWallet) {
                         String[] info = fetchLatestWalletApk();
-                        installApk(adb, "Mir Кошелёк " + info[1], info[0], "/data/local/tmp/mirwallet.apk", true);
+                        installApk(adb, "M-Кошелёк " + info[1], info[0], "/data/local/tmp/mirwallet.apk", true);
                     }
                     if (doMir) {
                         installApk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE_URL, "/data/local/tmp/mirpay.apk", true);
@@ -262,7 +262,7 @@ public final class MainActivity extends Activity {
                             appendLog("✓ Основной NFC назначен: " + hce);
                         }
                     }
-                    appendLog("ГОТОВО! Откройте «Mir Кошелёк» на часах и добавьте карту.");
+                    appendLog("ГОТОВО! Откройте «M-Кошелёк» на часах и добавьте карту.");
                 }
             } catch (Throwable t) {
                 appendLog("ОШИБКА: " + (t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName()));

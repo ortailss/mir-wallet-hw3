@@ -111,7 +111,7 @@ public final class UpdateHelper {
                     postProgress(cb, "Загрузка Mir Pay " + remote.versionName + "...");
                 }
 
-                downloadAndInstallApk(appCtx, MIRPAY_OFFICIAL_APK_URL, "Mir Pay", cb);
+                downloadAndInstallApk(appCtx, MIRPAY_OFFICIAL_APK_URL, "Mir Pay", false, cb);
             } catch (Throwable t) {
                 postDone(cb, "Ошибка Mir Pay: " + shortError(t));
             }
@@ -158,7 +158,7 @@ public final class UpdateHelper {
                 }
 
                 postProgress(cb, "Загрузка v" + latest + "...");
-                downloadAndInstallApk(appCtx, apkUrl, "Кошелёк", cb);
+                downloadAndInstallApk(appCtx, apkUrl, "M-Кошелёк", true, cb);
             } catch (Throwable t) {
                 String msg = t.getMessage();
                 if (msg != null && msg.contains("404")) {
@@ -170,7 +170,26 @@ public final class UpdateHelper {
         }).start();
     }
 
-    private static void downloadAndInstallApk(Context ctx, String apkUrl, String label, Callback cb) throws Exception {
+    private static boolean hasSystemInstallUi(Context ctx) {
+        Intent i = new Intent("android.content.pm.action.CONFIRM_INSTALL");
+        i.setPackage("com.android.packageinstaller");
+        if (ctx.getPackageManager().resolveActivity(i, 0) != null) return true;
+        Intent i2 = new Intent("android.content.pm.action.CONFIRM_INSTALL");
+        return ctx.getPackageManager().resolveActivity(i2, 0) != null;
+    }
+
+    private static void downloadAndInstallApk(Context ctx, String apkUrl, String label, boolean isSelf, Callback cb) throws Exception {
+        boolean useLocalAdb = LocalAdbClient.isLocalAdbAvailable();
+        if (!useLocalAdb && !hasSystemInstallUi(ctx)) {
+            postDone(cb, "Включите «Отладка по Wi-Fi» в «Для разработчиков» на часах и нажмите снова");
+            return;
+        }
+
+        if (useLocalAdb) {
+            installViaLocalAdb(ctx, apkUrl, label, isSelf, cb);
+            return;
+        }
+
         HttpURLConnection conn = openConnection(apkUrl, null);
         int code = conn.getResponseCode();
         if (code != 200) {
@@ -223,6 +242,51 @@ public final class UpdateHelper {
         session.close();
 
         postDone(cb, "Подтвердите установку " + label);
+    }
+
+    private static void installViaLocalAdb(Context ctx, String apkUrl, String label, boolean isSelf, Callback cb) throws Exception {
+        postProgress(cb, "Подключение к ADB часов...");
+        try (LocalAdbClient adb = LocalAdbClient.connectLocal(ctx, text -> postProgress(cb, text))) {
+            HttpURLConnection conn = openConnection(apkUrl, null);
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                conn.disconnect();
+                throw new IllegalStateException("HTTP " + code);
+            }
+            long total = conn.getContentLengthLong();
+            String remotePath = isSelf ? "/data/local/tmp/mwallet_upd.apk" : "/data/local/tmp/mirpay_upd.apk";
+            try (InputStream in = conn.getInputStream()) {
+                adb.pushStream(remotePath, in, total, pct -> postProgress(cb, label + ": " + pct + "%"));
+            } finally {
+                conn.disconnect();
+            }
+
+            postProgress(cb, "Установка " + label + "...");
+            if (isSelf) {
+                // Detached install so killing our own process does not interrupt pm install
+                String cmd = "nohup sh -c 'sleep 1; "
+                        + "pm install -r -t " + remotePath + " || "
+                        + "(pm disable-user --user 0 com.android.packageinstaller && "
+                        + "pm install -r -t " + remotePath + "; "
+                        + "pm enable com.android.packageinstaller); "
+                        + "rm -f " + remotePath + "; "
+                        + "am start -n ru.hw3.mirpaywallet/.MainActivity' >/dev/null 2>&1 &";
+                adb.shell(cmd);
+                postDone(cb, "Обновление " + label + " запущено, приложение перезапустится...");
+            } else {
+                String out = adb.shell("pm install -r -t " + remotePath);
+                if (!out.contains("Success")) {
+                    adb.shell("pm disable-user --user 0 com.android.packageinstaller");
+                    out = adb.shell("pm install -r -t " + remotePath);
+                    adb.shell("pm enable com.android.packageinstaller");
+                }
+                adb.shell("rm -f " + remotePath);
+                if (!out.contains("Success")) {
+                    throw new IllegalStateException(out);
+                }
+                postDone(cb, label + " успешно установлен!");
+            }
+        }
     }
 
     /**
