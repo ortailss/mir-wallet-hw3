@@ -44,6 +44,12 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     @Override
     protected void onResume() {
         super.onResume();
+        if (prefs.isDpiModified() && prefs.isAutoResetDpi()) {
+            DpiHelper.Result res = DpiHelper.resetDpi(this);
+            if (res.ok) {
+                prefs.setDpiModified(false);
+            }
+        }
         applyBrightness();
         walletView.setTheme(prefs.getTheme());
         refreshStatus();
@@ -165,7 +171,8 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     public void onOpenMirPayTap() {
         vibrateShort(25);
         stopCountdown();
-        DpiHelper.Result res = DpiHelper.setDpi(this, 200);
+        int targetDpi = prefs.getMirLaunchDpi();
+        DpiHelper.Result res = DpiHelper.setDpi(this, targetDpi);
         if (res.ok) {
             prefs.setDpiModified(true);
             refreshStatus();

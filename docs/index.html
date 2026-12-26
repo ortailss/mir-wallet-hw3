@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Mir Кошелёк — оплата Mir Pay на Huawei Watch 3 / 4 и Wear OS</title>
+<style>
+  :root{--bg:#090d12;--card:#121821;--card2:#0e141c;--line:#222c3a;--text:#eef3f9;--muted:#93a2b7;--accent:#2ee58c;--blue:#4da3ff;--warn:#ffb020;--red:#ff6464;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+  .wrap{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+  header{text-align:center;margin-bottom:32px}
+  .pill{display:inline-block;padding:4px 12px;border-radius:999px;background:#102b1f;color:var(--accent);font-size:12.5px;font-weight:700;margin-bottom:12px}
+  h1{margin:0 0 10px;font-size:clamp(26px,4.5vw,38px);letter-spacing:-.02em}
+  .lead{color:var(--muted);max-width:640px;margin:0 auto 20px;font-size:15.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:18px}
+  h2{margin:0 0 12px;font-size:19px}
+  h3{margin:14px 0 8px;font-size:15.5px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  .box{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .tag-ok{color:var(--accent);font-weight:700;font-size:13px}
+  .tag-blue{color:var(--blue);font-weight:700;font-size:13px}
+  .tag-no{color:var(--red);font-weight:700;font-size:13px}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+  @media(max-width:600px){.tabs{grid-template-columns:1fr}}
+  .tab{border:1px solid var(--line);background:var(--card2);color:var(--muted);padding:12px 14px;border-radius:12px;cursor:pointer;text-align:left;transition:.15s}
+  .tab strong{display:block;color:var(--text);font-size:14.5px}
+  .tab span{font-size:12px}
+  .tab.active{border-color:var(--accent);background:#10261d}
+  .panel{display:none}
+  .panel.active{display:block}
+  .btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+  a.btn,button.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:11px;text-decoration:none;font-weight:700;font-size:14px;cursor:pointer;border:1px solid transparent}
+  a.btn.primary{background:var(--accent);color:#062013}
+  a.btn.secondary,button.btn.secondary{background:#16202c;color:var(--text);border-color:var(--line)}
+  pre{background:#070a0e;border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow:auto;font-size:13px;color:#cde3fa;margin:10px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:#cde3fa}
+  ol{padding-left:20px;margin:8px 0}
+  li{margin-bottom:6px;color:#dce5f0}
+  .muted{color:var(--muted);font-size:13.5px}
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:30px}
+  footer a{color:var(--blue);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="pill" id="verPill">Mir Pay Watch Hub</div>
+    <h1>Удобный Mir Pay на Huawei Watch 3 / 4 и Wear OS</h1>
+    <p class="lead">
+      Лёгкое часовое приложение <strong>«Mir Кошелёк»</strong> + автоматический 1-клик установщик по Wi-Fi ADB без Bugjaeger и ручного ввода команд.
+    </p>
+  </header>
+
+  <section class="card">
+    <h2>Какие часы поддерживаются</h2>
+    <div class="grid3">
+      <div class="box">
+        <div class="tag-ok">✓ Huawei Watch 3 / 4</div>
+        <p class="muted">Watch 3, 3 Pro, 4, 4 Pro (HarmonyOS 2–4) и Android-часы с NFC без Wear OS. Ставится <strong>Mir Кошелёк</strong> + официальный <code>ru.nspk.mirpay</code> с авто-DPI, 13 дизайнами карт и автообновлением.</p>
+      </div>
+      <div class="box">
+        <div class="tag-blue">✓ Wear OS 2.2+</div>
+        <p class="muted">Samsung Galaxy Watch 4–8/Ultra, Xiaomi Watch 2/2 Pro, OnePlus Watch 2/3, Pixel Watch, TicWatch. Установщик ставит официальный <code>ru.nspk.mirpay.wear</code> + фикс батареи.</p>
+      </div>
+      <div class="box">
+        <div class="tag-no">✕ Не подойдёт</div>
+        <p class="muted">Apple Watch, Garmin, Amazfit, Huawei Watch GT / Fit (закрытая ОС без APK), Galaxy Watch 3 (Tizen). На Watch 5 / Ultimate 2 Mir Pay уже есть официально в AppGallery.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Шаг 1. Включите отладку по Wi-Fi на часах</h2>
+    <ol>
+      <li>Подключите часы к домашнему Wi-Fi (той же сети, где ваш ПК или телефон). На Huawei Watch 3/4 на время установки лучше отключить Bluetooth.</li>
+      <li>Откройте <strong>Настройки → Сведения</strong> и нажмите 7 раз по номеру сборки / версии ПО до появления «Вы стали разработчиком».</li>
+      <li>Откройте <strong>Для разработчиков</strong>, включите <strong>Отладка по HDC / ADB</strong> и <strong>Отладка по Wi-Fi</strong>. Запишите показанный IP-адрес и порт (например, <code>192.168.1.42:5555</code>).</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Шаг 2. Выберите, с чего вы устанавливаете</h2>
+    <div class="tabs">
+      <button class="tab active" id="t-pc" onclick="showTab('pc')">
+        <strong>ПК / Mac (Windows, macOS, Linux)</strong>
+        <span>Подходит и владельцам iPhone</span>
+      </button>
+      <button class="tab" id="t-android" onclick="showTab('android')">
+        <strong>Android-смартфон</strong>
+        <span>1-кнопочный APK вместо Bugjaeger</span>
+      </button>
+      <button class="tab" id="t-iphone" onclick="showTab('iphone')">
+        <strong>Только iPhone (без ПК)</strong>
+        <span>1 команда через бесплатный a-Shell</span>
+      </button>
+    </div>
+
+    <div class="panel active" id="p-pc">
+      <p class="muted">Скачайте один файл под вашу ОС (ADB устанавливать не нужно) и запустите — в браузере откроется удобный интерфейс, где достаточно ввести IP часов и нажать «Установить и настроить».</p>
+      <div class="btns" id="pcLinks">
+        <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">Windows (.exe)</a>
+        <a class="btn secondary" id="dlMacArm" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">macOS (Apple Silicon)</a>
+        <a class="btn secondary" id="dlMacIntel" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">macOS (Intel)</a>
+        <a class="btn secondary" id="dlLinux" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">Linux (x64)</a>
+      </div>
+      <p class="muted">На macOS/Linux после скачивания дайте право на запуск: <code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code>.</p>
+    </div>
+
+    <div class="panel" id="p-android">
+      <p class="muted">Установите наш лёгкий установщик на Android-телефон, выберите тип часов (Huawei Watch 3/4 или Wear OS), введите IP часов и нажмите одну кнопку — всё скачается, установится и настроится само.</p>
+      <div class="btns">
+        <a class="btn primary" id="dlAndroidInstaller" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">Скачать MirPayWatchInstaller.apk</a>
+        <a class="btn secondary" id="dlWatchApk" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">Только MirWalletHW3.apk (для часов)</a>
+      </div>
+    </div>
+
+    <div class="panel" id="p-iphone">
+      <p class="muted">Из-за ограничений iOS браузер Safari не умеет открывать прямые TCP-соединения к часам, но это легко решается через бесплатное приложение <strong>a-Shell</strong> из App Store:</p>
+      <ol>
+        <li>Установите бесплатный <strong>a-Shell</strong> из App Store.</li>
+        <li>Откройте a-Shell, вставьте и выполните одну команду:</li>
+      </ol>
+      <pre id="iosCmd">curl -sL https://ortailss.github.io/mir-wallet-hw3/iphone-install.py -o install.py &amp;&amp; python3 install.py</pre>
+      <div class="btns">
+        <button class="btn secondary" onclick="copyText('iosCmd')">Скопировать команду</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Шаг 3. Завершение на Huawei Watch 3 / 4</h2>
+    <ol>
+      <li>Убедитесь, что на часах задан <strong>PIN-код</strong> блокировки экрана.</li>
+      <li>Откройте на часах <strong>Mir Кошелёк → ⚙ → Mir Pay в 160 DPI (карты)</strong> и добавьте карту «Мир» (камера уже отключена установщиком, вылетов не будет).</li>
+      <li>Вернитесь в <strong>Mir Кошелёк</strong> и нажмите сверху <strong>ВЕРНУТЬ DPI</strong>.</li>
+      <li>В настройках часов назначьте <strong>Mir Кошелёк</strong> на <strong>нижнюю физическую кнопку</strong>. Готово — на кассе просто нажимаете кнопку и подносите часы к терминалу!</li>
+    </ol>
+  </section>
+
+  <footer>
+    Открытый исходный код: <a href="https://github.com/ortailss/mir-wallet-hw3">github.com/ortailss/mir-wallet-hw3</a> · Официальные APK Mir Pay загружаются напрямую с CDN НСПК (<code>vamprivet.ru/mirpay</code>).
+  </footer>
+</div>
+
+<script>
+function showTab(id) {
+  ['pc','android','iphone'].forEach(t => {
+    document.getElementById('t-' + t).classList.toggle('active', t === id);
+    document.getElementById('p-' + t).classList.toggle('active', t === id);
+  });
+}
+function copyText(id) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent.trim());
+  alert('Команда скопирована!');
+}
+fetch('https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest')
+  .then(r => r.json())
+  .then(rel => {
+    if (rel.tag_name) {
+      document.getElementById('verPill').textContent = 'Актуальный релиз ' + rel.tag_name;
+    }
+    const map = {
+      'hw3-installer-windows-amd64.exe': 'dlWin',
+      'hw3-installer-macos-arm64': 'dlMacArm',
+      'hw3-installer-macos-amd64': 'dlMacIntel',
+      'hw3-installer-linux-amd64': 'dlLinux',
+      'MirPayWatchInstaller.apk': 'dlAndroidInstaller',
+      'MirWalletHW3.apk': 'dlWatchApk'
+    };
+    (rel.assets || []).forEach(a => {
+      const elId = map[a.name];
+      if (elId && a.browser_download_url) {
+        document.getElementById(elId).href = a.browser_download_url;
+      }
+    });
+  }).catch(() => {});
+</script>
+</body>
+</html>

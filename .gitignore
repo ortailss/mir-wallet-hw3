@@ -1,5 +1,9 @@
 build/
+installer-android/build/
+dist/
 *.jks
 *.keystore
 *.apk
 *.idsig
+*.exe
+hw3-installer-*

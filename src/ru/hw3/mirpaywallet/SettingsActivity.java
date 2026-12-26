@@ -21,6 +21,9 @@ public final class SettingsActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView statusLabel;
     private TextView dpiLabel;
+    private TextView openMirBtn;
+    private TextView mirDpiBtn;
+    private TextView autoResetBtn;
     private TextView timerBtn;
     private TextView themeBtn;
     private TextView vibBtn;
@@ -49,7 +52,7 @@ public final class SettingsActivity extends Activity {
         root.setPadding(padH, padV, padH, padV);
 
         TextView title = new TextView(this);
-        title.setText("Mir Кошелёк HW3");
+        title.setText("Mir Кошелёк");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -59,9 +62,10 @@ public final class SettingsActivity extends Activity {
         statusLabel = makeInfoText();
         root.addView(statusLabel);
 
-        // 1. Open Mir Pay in 200 DPI
-        root.addView(makePillButton("Открыть Mir Pay (200 DPI)", 0xFF15452F, 0xFF39E58F, v ->
-                launchMirPayWithDpi(200)));
+        // 1. Open Mir Pay in configured DPI
+        openMirBtn = makePillButton("Открыть Mir Pay", 0xFF15452F, 0xFF39E58F, v ->
+                launchMirPayWithDpi(prefs.getMirLaunchDpi()));
+        root.addView(openMirBtn);
 
         // 2. Open Mir Pay in 160 DPI (adding/managing cards)
         root.addView(makePillButton("Mir Pay в 160 DPI (карты)", 0xFF1E2D3D, 0xFF7CC4FF, v ->
@@ -91,6 +95,18 @@ public final class SettingsActivity extends Activity {
         dpiRow.addView(makeSmallButton("200", v -> applyDpi(200)));
         dpiRow.addView(makeSmallButton("Сброс", v -> resetDpi()));
         root.addView(dpiRow);
+
+        mirDpiBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+            prefs.cycleMirLaunchDpi();
+            refreshLabels();
+        });
+        root.addView(mirDpiBtn);
+
+        autoResetBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+            prefs.setAutoResetDpi(!prefs.isAutoResetDpi());
+            refreshLabels();
+        });
+        root.addView(autoResetBtn);
 
         // 5. Card Theme (13 popular bank designs)
         themeBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
@@ -235,6 +251,11 @@ public final class SettingsActivity extends Activity {
 
         String perm = DpiHelper.hasWriteSecureSettings(this) ? "доступ есть" : "нужен pm grant";
         dpiLabel.setText("Экран: " + DpiHelper.getCurrentDpi(this) + " DPI (" + perm + ")");
+
+        int launchDpi = prefs.getMirLaunchDpi();
+        openMirBtn.setText("Открыть Mir Pay (" + launchDpi + " DPI)");
+        mirDpiBtn.setText("DPI кнопки MIR: " + launchDpi);
+        autoResetBtn.setText("Авто-сброс DPI: " + (prefs.isAutoResetDpi() ? "Вкл" : "Выкл"));
 
         Prefs.CardTheme th = prefs.getTheme();
         int idx = prefs.getThemeIndex() + 1;

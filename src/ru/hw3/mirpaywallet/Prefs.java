@@ -10,8 +10,11 @@ public final class Prefs {
     private static final String KEY_VIBRATE = "vibrate";
     private static final String KEY_BRIGHTNESS = "boost_brightness";
     private static final String KEY_DPI_MODIFIED = "dpi_modified";
+    private static final String KEY_MIR_DPI = "mir_launch_dpi";
+    private static final String KEY_AUTO_RESET_DPI = "auto_reset_dpi";
 
     public static final int[] TIMER_OPTIONS = {15, 30, 45, 60};
+    public static final int[] MIR_DPI_OPTIONS = {160, 180, 200};
 
     public static final class CardTheme {
         public final String title;
@@ -125,5 +128,30 @@ public final class Prefs {
 
     public void setDpiModified(boolean modified) {
         sp.edit().putBoolean(KEY_DPI_MODIFIED, modified).apply();
+    }
+
+    public int getMirLaunchDpi() {
+        return sp.getInt(KEY_MIR_DPI, 200);
+    }
+
+    public int cycleMirLaunchDpi() {
+        int cur = getMirLaunchDpi();
+        for (int i = 0; i < MIR_DPI_OPTIONS.length; i++) {
+            if (MIR_DPI_OPTIONS[i] == cur) {
+                int next = MIR_DPI_OPTIONS[(i + 1) % MIR_DPI_OPTIONS.length];
+                sp.edit().putInt(KEY_MIR_DPI, next).apply();
+                return next;
+            }
+        }
+        sp.edit().putInt(KEY_MIR_DPI, 200).apply();
+        return 200;
+    }
+
+    public boolean isAutoResetDpi() {
+        return sp.getBoolean(KEY_AUTO_RESET_DPI, false);
+    }
+
+    public void setAutoResetDpi(boolean enabled) {
+        sp.edit().putBoolean(KEY_AUTO_RESET_DPI, enabled).apply();
     }
 }

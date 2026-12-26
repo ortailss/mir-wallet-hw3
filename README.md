@@ -1,20 +1,10 @@
-# Mir Кошелёк HW3
+# Mir Кошелёк — Mir Pay Watch Hub (Huawei Watch 3 / 4 & Wear OS)
 
-Лёгкое приложение-компаньон для удобной бесконтактной оплаты через официальный **Mir Pay** (`ru.nspk.mirpay`) на смарт-часах **Huawei Watch 3 / 3 Pro** (HarmonyOS, API 29) без зависимостей от Wear OS и Google Play Services.
+Сайт с установщиком и инструкциями: **https://ortailss.github.io/mir-wallet-hw3/**
 
-## Возможности
-- Круглый AMOLED-интерфейс оплаты с таймером (15 / 30 / 45 / 60 с), не гаснущим экраном, повышением яркости и виброоткликом.
-- 13 дизайнов популярных российских банков (по умолчанию — нейтральный графитовый «МИР»).
-- Автоматическое переключение плотности экрана в **200 DPI** при открытии Mir Pay с главного экрана и возврат DPI в 1 тап.
-- Быстрое переключение DPI (160 / 200 / Сброс) и назначение Mir Pay основным NFC-сервисом прямо с часов.
-- Прямая установка и обновление официального `ru.nspk.mirpay` с CDN НСПК (`vamprivet.ru/mirpay/`) с проверкой версии через 48 КБ `Range`-запрос.
-- Самообновление приложения через GitHub Releases.
-
-## Первичная настройка на Huawei Watch 3 (Bugjaeger / ADB)
-```bash
-pm grant ru.hw3.mirpaywallet android.permission.WRITE_SECURE_SETTINGS
-settings put global hidden_api_policy 1
-appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow
-dumpsys deviceidle whitelist +ru.nspk.mirpay
-```
-Назначьте **Mir Кошелёк** на нижнюю физическую кнопку часов в настройках Huawei Watch 3.
+## Состав проекта
+- **Часовое приложение (`src/`, `MirWalletHW3.apk`)** — круглый AMOLED-интерфейс оплаты для Huawei Watch 3 / 3 Pro / 4 / 4 Pro (HarmonyOS) и других Android-часов с NFC без Wear OS: 13 дизайнов банков, авто-DPI для Mir Pay, прямое назначение Mir Pay основным NFC, установка и обновление официального Mir Pay с CDN НСПК и самообновление через GitHub Releases.
+- **Установщик для ПК / Mac (`installer-go/`)** — 1-файловый кроссплатформенный Go-установщик со встроенным Wi-Fi ADB и локальным веб-интерфейсом (Windows, macOS, Linux; поддерживает Huawei Watch 3/4 и Wear OS).
+- **Установщик для Android (`installer-android/`, `MirPayWatchInstaller.apk`)** — 1-кнопочный Android-установщик по Wi-Fi ADB вместо Bugjaeger.
+- **Скрипт для iPhone без ПК (`docs/iphone-install.py`)** — запуск одной командой в бесплатном `a-Shell` из App Store.
+- **Лендинг (`docs/index.html`)** — GitHub Pages с автоссылками на последний релиз.
