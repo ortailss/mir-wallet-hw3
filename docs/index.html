@@ -225,6 +225,8 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
   .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
   .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media(max-width:680px){.grid2{grid-template-columns:1fr}}
   .feat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
   .feat-ico{font-size:22px;margin-bottom:8px}
   .feat h3{margin:0 0 6px;font-size:15.5px}
@@ -460,9 +462,21 @@
     </div>
 
     <!-- Huawei Guide -->
-    <div class="grid3" id="guide-hw">
+    <div class="grid2" id="guide-hw">
       <div class="step-card">
-        <div class="step-num">1 · Подключите Wi-Fi на часах</div>
+        <div class="step-num">1 · Включите PIN-код на часах</div>
+        <div class="mini-watch">
+          <div class="mw-title">Настройки → PIN-код</div>
+          <div class="mw-row hl"><span>Включить PIN-код</span><span class="mw-toggle"></span></div>
+          <div class="mw-row"><span>••••••</span><span class="mw-badge">ОБЯЗАТ.</span></div>
+          <div class="mw-row"><span>Блокировка экрана</span><span>✓</span></div>
+        </div>
+        <h3>Задайте PIN-код (обязательно!)</h3>
+        <p>Откройте на часах <strong>Настройки → PIN-код → Задать PIN-код</strong> и придумайте пароль. <strong>Без PIN-кода <span class="nw">Mir&nbsp;Pay</span> не запустится</strong> — это требование безопасности платёжной системы.</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">2 · Подключите Wi-Fi на часах</div>
         <div class="mini-watch">
           <div class="mw-title">Настройки → Wi-Fi</div>
           <div class="mw-row hl"><span>Wi-Fi</span><span class="mw-toggle"></span></div>
@@ -470,11 +484,11 @@
           <div class="mw-row"><span>Или точка доступа</span><span>📶</span></div>
         </div>
         <h3>Подключитесь к Wi-Fi</h3>
-        <p>Подключите часы к той же Wi-Fi сети, где ваш ПК или смартфон. <strong>Если вы не дома</strong> — просто включите точку доступа (режим модема) на телефоне и подключите часы к ней.</p>
+        <p>Откройте <strong>Настройки → Wi-Fi</strong> и подключите часы к той же сети, где ваш ПК или смартфон. <strong>Если вы не дома</strong> — включите точку доступа (режим модема) на телефоне и подключите часы к ней.</p>
       </div>
 
       <div class="step-card">
-        <div class="step-num">2 · Режим разработчика</div>
+        <div class="step-num">3 · Режим разработчика</div>
         <div class="mini-watch">
           <div class="mw-title">Настройки → Сведения</div>
           <div class="mw-row"><span>Модель</span><span>WATCH 3/4</span></div>
@@ -486,7 +500,7 @@
       </div>
 
       <div class="step-card">
-        <div class="step-num">3 · Отладка по Wi-Fi и IP</div>
+        <div class="step-num">4 · Отладка по Wi-Fi и IP</div>
         <div class="mini-watch">
           <div class="mw-title">Для разработчиков</div>
           <div class="mw-row hl"><span>Отладка по HDC</span><span class="mw-toggle"></span></div>
@@ -499,9 +513,20 @@
     </div>
 
     <!-- Wear OS Guide -->
-    <div class="grid3 hidden" id="guide-wear">
+    <div class="grid2 hidden" id="guide-wear">
       <div class="step-card">
-        <div class="step-num">1 · Подключите Wi-Fi на часах</div>
+        <div class="step-num">1 · Включите PIN-код на часах</div>
+        <div class="mini-watch">
+          <div class="mw-title">Настройки → Безопасность</div>
+          <div class="mw-row hl"><span>Блокировка экрана</span><span class="mw-badge">PIN</span></div>
+          <div class="mw-row"><span>••••</span><span class="mw-badge">ОБЯЗАТ.</span></div>
+        </div>
+        <h3>Задайте PIN-код (обязательно!)</h3>
+        <p>Откройте <strong>Настройки → Безопасность → Блокировка экрана</strong> и установите PIN-код или графический ключ. <strong>Без защиты экрана <span class="nw">Mir&nbsp;Pay</span> не заработает.</strong></p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">2 · Подключите Wi-Fi на часах</div>
         <div class="mini-watch">
           <div class="mw-title">Подключения → Wi-Fi</div>
           <div class="mw-row hl"><span>Wi-Fi</span><span class="mw-toggle"></span></div>
@@ -513,7 +538,7 @@
       </div>
 
       <div class="step-card">
-        <div class="step-num">2 · Режим разработчика</div>
+        <div class="step-num">3 · Режим разработчика</div>
         <div class="mini-watch">
           <div class="mw-title">О часах → Сведения о ПО</div>
           <div class="mw-row"><span>Система</span><span>Wear OS</span></div>
@@ -525,7 +550,7 @@
       </div>
 
       <div class="step-card">
-        <div class="step-num">3 · Беспроводная отладка</div>
+        <div class="step-num">4 · Беспроводная отладка</div>
         <div class="mini-watch">
           <div class="mw-title">Для разработчиков</div>
           <div class="mw-row hl"><span>Отладка по ADB</span><span class="mw-toggle"></span></div>
@@ -623,11 +648,11 @@
     </div>
   </section>
 
-  <!-- STEP 3: SEQUENTIAL 6-STEP SETUP ON WATCH -->
+  <!-- STEP 3: SEQUENTIAL 7-STEP SETUP ON WATCH -->
   <section id="finish">
     <div class="sec-head">
       <h2>Шаг 3. Финальная настройка на часах</h2>
-      <p>Шесть простых шагов подряд — после них часы полностью готовы к оплате на кассе (для <span class="nw">Wear&nbsp;OS</span> достаточно шагов 1 и 3).</p>
+      <p>Семь простых шагов по порядку — разложили каждый клик, чтобы ничего не искать. Для <span class="nw">Wear&nbsp;OS</span> достаточно шагов 1 и 3.</p>
     </div>
 
     <div class="grid3">
@@ -641,20 +666,20 @@
           <div class="mw-row hl" style="justify-content:center"><span>ОК / Разрешить</span></div>
         </div>
         <h3>Разрешите установку</h3>
-        <p>Когда установщик подключится к часам, на экране появится запрос отладки. Поставьте галочку <strong>«Всегда разрешать»</strong>, нажмите ОК и дождитесь надписи «ГОТОВО».</p>
+        <p>Когда установщик подключится к часам, на экране часов появится запрос отладки. Поставьте галочку <strong>«Всегда разрешать»</strong>, нажмите ОК и дождитесь надписи «ГОТОВО».</p>
       </div>
 
       <!-- 2 -->
       <div class="step-card">
         <div class="step-num">2 · Первый запуск M-Кошелька</div>
         <div class="mini-watch">
-          <div class="mw-title">M-Кошелёк → ⚙</div>
-          <div class="mw-row"><span>Открыть Mir Pay</span></div>
-          <div class="mw-row hl"><span>Mir Pay в 160 DPI</span></div>
-          <div class="mw-row"><span>PIN-код часов</span><span class="mw-badge">ВКЛ</span></div>
+          <div class="mw-title">M-Кошелёк → Настройки</div>
+          <div class="mw-row hl"><span>1) Нажмите ⚙ слева внизу</span></div>
+          <div class="mw-row hl"><span>2) Mir Pay в 160 DPI (карты)</span></div>
+          <div class="mw-row"><span>Экран станет мельче</span><span>✓</span></div>
         </div>
-        <h3>Откройте <span class="nw">Mir&nbsp;Pay</span> в 160 DPI</h3>
-        <p>Убедитесь, что на часах включён <strong>PIN-код</strong> экрана. Откройте <strong>M-Кошелёк</strong>, нажмите <strong>⚙</strong> внизу слева и выберите <strong>«<span class="nw">Mir&nbsp;Pay</span> в 160 DPI (карты)»</strong> — масштаб временно уменьшится, чтобы все кнопки поместились.</p>
+        <h3>Зайдите в настройки M-Кошелька</h3>
+        <p>Откройте приложение <strong>M-Кошелёк</strong> в меню часов. Нажмите на <strong>шестерёнку ⚙ внизу слева</strong>, чтобы открыть настройки, и там нажмите кнопку <strong>«<span class="nw">Mir&nbsp;Pay</span> в 160 DPI (карты)»</strong> — масштаб временно уменьшится, чтобы все поля и кнопки поместились на экране.</p>
       </div>
 
       <!-- 3 -->
@@ -667,7 +692,7 @@
           <div class="mw-row"><span>Код из СМС</span><span class="mw-badge">✓</span></div>
         </div>
         <h3>Добавьте карты в <span class="nw">Mir&nbsp;Pay</span></h3>
-        <p>Откроется официальный <span class="nw">Mir&nbsp;Pay</span>. Введите данные своей карты «Мир» вручную и подтвердите кодом от банка. Доступ к камере уже отключён установщиком — приложение не вылетит.</p>
+        <p>Сразу откроется официальный <span class="nw">Mir&nbsp;Pay</span>. Введите данные своей карты «Мир» вручную и подтвердите кодом от банка. Доступ к камере уже отключён установщиком — приложение не вылетит.</p>
       </div>
 
       <!-- 4 -->
@@ -679,31 +704,45 @@
           <div class="mw-row"><span>Карта МИР</span><span>45с</span></div>
         </div>
         <h3>Верните обычный DPI</h3>
-        <p>После добавления карт вернитесь в <strong>M-Кошелёк</strong> и нажмите на жёлтую плашку <strong>«ВЕРНУТЬ DPI»</strong> вверху экрана — масштаб часов сразу станет привычным.</p>
+        <p>После добавления карт снова откройте <strong>M-Кошелёк</strong> и нажмите на жёлтую плашку <strong>«ВЕРНУТЬ DPI»</strong> в самом верху экрана — размер интерфейса часов сразу вернётся в норму.</p>
       </div>
 
       <!-- 5 -->
       <div class="step-card">
-        <div class="step-num">5 · Настройка под себя</div>
+        <div class="step-num">5 · Настройки M-Кошелька</div>
         <div class="mini-watch">
-          <div class="mw-title">Настройки → Нижняя кнопка</div>
-          <div class="mw-row hl"><span>M-Кошелёк</span><span class="mw-badge">✓</span></div>
-          <div class="mw-row"><span>Карта · Таймер · Вибро</span></div>
+          <div class="mw-title">M-Кошелёк → ⚙</div>
+          <div class="mw-row hl"><span>Карта (13 дизайнов)</span></div>
+          <div class="mw-row"><span>Таймер · Яркость · Вибро</span></div>
+          <div class="mw-row"><span>Авто-сброс DPI</span></div>
         </div>
-        <h3>Дизайн карты и быстрая кнопка</h3>
-        <p>В <strong>⚙</strong> M-Кошелька выберите дизайн карты (13 вариантов), таймер, яркость и вибрацию. Затем в настройках часов назначьте <strong>M-Кошелёк</strong> на <strong>нижнюю физическую кнопку</strong> — оплата будет открываться одним нажатием.</p>
+        <h3>Настройте под себя</h3>
+        <p>В настройках (<strong>⚙</strong>) M-Кошелька можно выбрать любой из <strong>13 дизайнов банковских карт</strong>, время таймера оплаты (15–60 с), яркость, вибрацию, рабочий DPI кнопки <strong>MIR</strong> и авто-сброс DPI.</p>
       </div>
 
       <!-- 6 -->
       <div class="step-card">
         <div class="step-num">6 · Обновления с часов</div>
         <div class="mini-watch">
-          <div class="mw-title">M-Кошелёк → Обновления</div>
+          <div class="mw-title">M-Кошелёк → ⚙ → Обновления</div>
           <div class="mw-row hl"><span>Обновить Mir Pay</span></div>
           <div class="mw-row hl"><span>Обновить M-Кошелёк</span></div>
         </div>
-        <h3>Обновляйтесь без телефона и ПК</h3>
-        <p>Когда выйдут новые версии, просто включите на часах <strong>«Отладку по Wi-Fi»</strong>, откройте <strong>M-Кошелёк → ⚙ → Обновления</strong> и нажмите кнопку. При первом таком обновлении один раз нажмите «Всегда разрешать» на часах — дальше всё будет ставиться само.</p>
+        <h3>Обновляйтесь без ПК и телефона</h3>
+        <p>Чтобы позже обновить <span class="nw">Mir&nbsp;Pay</span> или M-Кошелёк, просто включите на часах <strong>«Отладку по Wi-Fi»</strong>, откройте <strong>M-Кошелёк → ⚙ → Обновления</strong> и нажмите нужную кнопку. При первом таком обновлении один раз нажмите «Всегда разрешать» на часах.</p>
+      </div>
+
+      <!-- 7 -->
+      <div class="step-card">
+        <div class="step-num">7 · Запуск с одной кнопки</div>
+        <div class="mini-watch">
+          <div class="mw-title">Настройки часов → Нижняя кнопка</div>
+          <div class="mw-row"><span>Тренировка</span></div>
+          <div class="mw-row hl"><span>M-Кошелёк</span><span class="mw-badge">✓</span></div>
+          <div class="mw-row"><span>Кошелёк Huawei</span></div>
+        </div>
+        <h3>Повесьте на нижнюю кнопку</h3>
+        <p>На самих часах зайдите в <strong>Настройки → Нижняя кнопка</strong> (или <strong>Настройки → Кнопки → Нижняя кнопка</strong>), прокрутите список приложений и выберите <strong>M-Кошелёк</strong>. Теперь на кассе достаточно один раз нажать нижнюю физическую кнопку часов и приложить руку к терминалу!</p>
       </div>
     </div>
   </section>
