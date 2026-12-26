@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PARENT_DIR="$(cd "$ROOT_DIR/.." && pwd)"
-SDK_DIR="${ANDROID_SDK_ROOT:-/home/orlogic/.local/share/android-sdk}"
+SDK_DIR="${ANDROID_SDK_ROOT:-$HOME/.local/share/android-sdk}"
 BUILD_TOOLS="$SDK_DIR/build-tools/34.0.0"
 PLATFORM_JAR="$SDK_DIR/platforms/android-29/android.jar"
 
@@ -57,6 +57,7 @@ d8 \
 zipalign -f -p 4 "$BUILD_DIR/app-unaligned.apk" "$BUILD_DIR/app-aligned.apk"
 
 [ -f "$PARENT_DIR/.env.local" ] && source "$PARENT_DIR/.env.local"
+export KEYSTORE_PASS
 KEYSTORE="${KEYSTORE_PATH:-$PARENT_DIR/mir-wallet-hw3.jks}"
 KEY_ALIAS="${KEYSTORE_ALIAS:-mirwallet}"
 if [ -z "${KEYSTORE_PASS:-}" ]; then
@@ -69,7 +70,7 @@ apksigner sign \
   --ks-pass env:KEYSTORE_PASS \
   --key-pass env:KEYSTORE_PASS \
   --ks-key-alias "$KEY_ALIAS" \
-  --v1-signing-enabled true \
+  --v1-signing-enabled false \
   --v2-signing-enabled true \
   --v3-signing-enabled true \
   --out "$OUT_APK" \

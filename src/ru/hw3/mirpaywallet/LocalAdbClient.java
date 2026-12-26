@@ -48,6 +48,8 @@ public final class LocalAdbClient implements Closeable {
     private static final int ADB_VERSION = 0x01000000;
     private static final int ADB_MAX_DATA = 65536;
     private static final int MAX_PACKET_SIZE = 4 * 1024 * 1024;
+    private static final int MAX_SHELL_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_HANDSHAKE_PACKETS = 16;
 
     private static final byte[] SHA1_DIGEST_INFO_PREFIX = new byte[] {
         0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
@@ -115,7 +117,7 @@ public final class LocalAdbClient implements Closeable {
         writePacket(CMD_CNXN, ADB_VERSION, ADB_MAX_DATA, "host::\0".getBytes(StandardCharsets.UTF_8));
         boolean sentSig = false;
         boolean sentPub = false;
-        while (true) {
+        for (int iter = 0; iter < MAX_HANDSHAKE_PACKETS; iter++) {
             socket.setSoTimeout(sentPub ? 60000 : 12000);
             Packet p = readPacket();
             if (p.cmd == CMD_CNXN) {
@@ -133,7 +135,7 @@ public final class LocalAdbClient implements Closeable {
                     writePacket(CMD_AUTH, AUTH_SIGNATURE, 0, sig);
                 } else if (!sentPub) {
                     sentPub = true;
-                    if (sink != null) sink.onStatus("Нажмите «Всегда разрешать»");
+                    if (sink != null) sink.onStatus("Нажмите «Разрешить»");
                     byte[] pub = encodeAdbPublicKey((RSAPublicKey) keyPair.getPublic());
                     writePacket(CMD_AUTH, AUTH_RSAPUBLICKEY, 0, pub);
                 } else {
@@ -141,6 +143,7 @@ public final class LocalAdbClient implements Closeable {
                 }
             }
         }
+        throw new IOException("Слишком много пакетов при подключении к ADB");
     }
 
     public String shell(String command) throws IOException {
@@ -152,6 +155,10 @@ public final class LocalAdbClient implements Closeable {
             Packet p = readPacket();
             if (p.arg1 != localId) continue;
             if (p.cmd == CMD_WRTE) {
+                if (baos.size() + p.data.length > MAX_SHELL_BYTES) {
+                    writePacket(CMD_CLSE, localId, remoteId, null);
+                    throw new IOException("Слишком большой вывод команды ADB");
+                }
                 baos.write(p.data);
                 writePacket(CMD_OKAY, localId, remoteId, null);
             } else if (p.cmd == CMD_CLSE) {
@@ -180,14 +187,17 @@ public final class LocalAdbClient implements Closeable {
 
         long sent = 0;
         long lastReport = 0;
-        boolean checkedMagic = false;
+        byte[] magic = new byte[4];
+        int magicRead = 0;
         int n;
         while ((n = src.read(readBuf)) > 0) {
-            if (!checkedMagic) {
-                if (n < 4 || readBuf[0] != 0x50 || readBuf[1] != 0x4b || readBuf[2] != 0x03 || readBuf[3] != 0x04) {
+            if (magicRead < 4) {
+                int take = Math.min(4 - magicRead, n);
+                System.arraycopy(readBuf, 0, magic, magicRead, take);
+                magicRead += take;
+                if (magicRead == 4 && (magic[0] != 0x50 || magic[1] != 0x4b || magic[2] != 0x03 || magic[3] != 0x04)) {
                     throw new IOException("Загруженный файл не является APK");
                 }
-                checkedMagic = true;
             }
             sent += n;
             if (maxBytes > 0 && sent > maxBytes) {
@@ -202,8 +212,11 @@ public final class LocalAdbClient implements Closeable {
                 progress.onProgress(sent, totalBytes);
             }
         }
-        if (!checkedMagic) {
-            throw new IOException("Пустой ответ от сервера");
+        if (magicRead < 4) {
+            throw new IOException("Пустой или повреждённый APK");
+        }
+        if (totalBytes > 0 && sent != totalBytes) {
+            throw new IOException("Загрузка прервана (" + sent + " из " + totalBytes + " байт)");
         }
 
         byte[] done = new byte[8];
@@ -285,12 +298,19 @@ public final class LocalAdbClient implements Closeable {
         int arg0 = bb.getInt();
         int arg1 = bb.getInt();
         int len = bb.getInt();
-        bb.getInt();
+        int csum = bb.getInt();
         int magic = bb.getInt();
         if (magic != (cmd ^ 0xffffffff)) throw new IOException("Bad ADB magic");
         if (len < 0 || len > MAX_PACKET_SIZE) throw new IOException("Invalid ADB packet size: " + len);
         byte[] data = new byte[len];
-        if (len > 0) in.readFully(data);
+        if (len > 0) {
+            in.readFully(data);
+            if (csum != 0) {
+                int calc = 0;
+                for (byte b : data) calc += (b & 0xff);
+                if (calc != csum) throw new IOException("ADB checksum mismatch");
+            }
+        }
         return new Packet(cmd, arg0, arg1, data);
     }
 

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigInteger;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
@@ -44,6 +45,8 @@ public final class AdbClient implements Closeable {
     private static final int ADB_VERSION = 0x01000000;
     private static final int ADB_MAX_DATA = 65536;
     private static final int MAX_PACKET_SIZE = 4 * 1024 * 1024;
+    private static final int MAX_SHELL_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_HANDSHAKE_PACKETS = 16;
 
     private static final byte[] SHA1_DIGEST_INFO_PREFIX = new byte[] {
         0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
@@ -93,38 +96,41 @@ public final class AdbClient implements Closeable {
         if (colon >= 0) {
             host = addr.substring(0, colon).trim();
             String pStr = addr.substring(colon + 1).trim();
-            if (pStr.isEmpty()) throw new IllegalArgumentException("Укажите порт после двоеточия (например :5555)");
-            try {
-                port = Integer.parseInt(pStr);
-            } catch (NumberFormatException e) {
+            if (pStr.isEmpty() || !pStr.matches("[0-9]{1,5}")) {
                 throw new IllegalArgumentException("Некорректный порт: " + pStr);
             }
+            port = Integer.parseInt(pStr);
         }
         if (port < 1 || port > 65535) throw new IllegalArgumentException("Порт должен быть от 1 до 65535");
-        String[] parts = host.split("\\.");
+        String[] parts = host.split("\\.", -1);
         if (parts.length != 4) throw new IllegalArgumentException("Укажите локальный IPv4 (например 192.168.1.42)");
         int[] b = new int[4];
-        try {
-            for (int i = 0; i < 4; i++) {
-                b[i] = Integer.parseInt(parts[i]);
-                if (b[i] < 0 || b[i] > 255) throw new IllegalArgumentException("Некорректный IPv4");
+        for (int i = 0; i < 4; i++) {
+            String p = parts[i];
+            if (!p.matches("[0-9]{1,3}") || (p.length() > 1 && p.startsWith("0"))) {
+                throw new IllegalArgumentException("Некорректный IPv4-адрес");
             }
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Укажите числовой IPv4-адрес");
+            b[i] = Integer.parseInt(p);
+            if (b[i] < 0 || b[i] > 255) throw new IllegalArgumentException("Некорректный IPv4");
         }
         boolean priv = (b[0] == 192 && b[1] == 168) || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
         if (!priv) throw new IllegalArgumentException("Разрешены только локальные IP (192.168.x.x, 10.x.x.x, 172.16-31.x.x)");
-        return new String[] { host, String.valueOf(port) };
+        String canonical = b[0] + "." + b[1] + "." + b[2] + "." + b[3];
+        return new String[] { canonical, String.valueOf(port) };
     }
 
     public static AdbClient connect(Context ctx, String addr, LogSink logger) throws Exception {
         String[] target = parsePrivateTarget(addr);
-        String host = target[0];
+        String[] oct = target[0].split("\\.");
+        byte[] rawIp = new byte[] {
+            (byte) Integer.parseInt(oct[0]), (byte) Integer.parseInt(oct[1]),
+            (byte) Integer.parseInt(oct[2]), (byte) Integer.parseInt(oct[3])
+        };
         int port = Integer.parseInt(target[1]);
 
         KeyPair kp = loadOrCreateKeyPair(ctx);
         Socket sock = new Socket();
-        sock.connect(new InetSocketAddress(host, port), 10000);
+        sock.connect(new InetSocketAddress(InetAddress.getByAddress(rawIp), port), 10000);
         AdbClient client = new AdbClient(sock, kp);
         try {
             client.handshake(logger);
@@ -139,9 +145,17 @@ public final class AdbClient implements Closeable {
         writePacket(CMD_CNXN, ADB_VERSION, ADB_MAX_DATA, "host::\0".getBytes(StandardCharsets.UTF_8));
         boolean sentSig = false;
         boolean sentPub = false;
-        while (true) {
+        for (int iter = 0; iter < MAX_HANDSHAKE_PACKETS; iter++) {
             socket.setSoTimeout(sentPub ? 90000 : 15000);
-            Packet p = readPacket();
+            Packet p;
+            try {
+                p = readPacket();
+            } catch (IOException e) {
+                if (sentPub) {
+                    throw new IOException("Отладка не подтверждена на экране часов (или экран погас)", e);
+                }
+                throw e;
+            }
             if (p.cmd == CMD_CNXN) {
                 if (p.arg1 > 0 && p.arg1 < maxData) maxData = p.arg1;
                 socket.setSoTimeout(180000);
@@ -168,6 +182,7 @@ public final class AdbClient implements Closeable {
                 }
             }
         }
+        throw new IOException("Слишком много пакетов при рукопожатии ADB");
     }
 
     public String shell(String command) throws IOException {
@@ -180,6 +195,10 @@ public final class AdbClient implements Closeable {
             Packet p = readPacket();
             if (p.arg1 != localId) continue;
             if (p.cmd == CMD_WRTE) {
+                if (baos.size() + p.data.length > MAX_SHELL_BYTES) {
+                    writePacket(CMD_CLSE, localId, remoteId, null);
+                    throw new IOException("Слишком большой вывод команды ADB");
+                }
                 baos.write(p.data);
                 writePacket(CMD_OKAY, localId, remoteId, null);
             } else if (p.cmd == CMD_CLSE) {
@@ -208,14 +227,17 @@ public final class AdbClient implements Closeable {
 
         long sent = 0;
         long lastReport = 0;
-        boolean checkedMagic = false;
+        byte[] magic = new byte[4];
+        int magicRead = 0;
         int n;
         while ((n = src.read(readBuf)) > 0) {
-            if (!checkedMagic) {
-                if (n < 4 || readBuf[0] != 0x50 || readBuf[1] != 0x4b || readBuf[2] != 0x03 || readBuf[3] != 0x04) {
+            if (magicRead < 4) {
+                int take = Math.min(4 - magicRead, n);
+                System.arraycopy(readBuf, 0, magic, magicRead, take);
+                magicRead += take;
+                if (magicRead == 4 && (magic[0] != 0x50 || magic[1] != 0x4b || magic[2] != 0x03 || magic[3] != 0x04)) {
                     throw new IOException("Загруженный файл не является корректным APK");
                 }
-                checkedMagic = true;
             }
             sent += n;
             if (maxBytes > 0 && sent > maxBytes) {
@@ -230,7 +252,10 @@ public final class AdbClient implements Closeable {
                 progress.onProgress(sent, totalBytes);
             }
         }
-        if (!checkedMagic) throw new IOException("Пустой ответ от сервера");
+        if (magicRead < 4) throw new IOException("Пустой или повреждённый APK");
+        if (totalBytes > 0 && sent != totalBytes) {
+            throw new IOException("Передача прервана (" + sent + " из " + totalBytes + " байт)");
+        }
 
         byte[] done = new byte[8];
         System.arraycopy("DONE".getBytes(StandardCharsets.US_ASCII), 0, done, 0, 4);
@@ -311,12 +336,19 @@ public final class AdbClient implements Closeable {
         int arg0 = bb.getInt();
         int arg1 = bb.getInt();
         int len = bb.getInt();
-        bb.getInt();
+        int csum = bb.getInt();
         int magic = bb.getInt();
         if (magic != (cmd ^ 0xffffffff)) throw new IOException("Повреждённый заголовок ADB");
         if (len < 0 || len > MAX_PACKET_SIZE) throw new IOException("Некорректный размер пакета ADB: " + len);
         byte[] data = new byte[len];
-        if (len > 0) in.readFully(data);
+        if (len > 0) {
+            in.readFully(data);
+            if (csum != 0) {
+                int calc = 0;
+                for (byte b : data) calc += (b & 0xff);
+                if (calc != csum) throw new IOException("Несовпадение контрольной суммы ADB");
+            }
+        }
         return new Packet(cmd, arg0, arg1, data);
     }
 

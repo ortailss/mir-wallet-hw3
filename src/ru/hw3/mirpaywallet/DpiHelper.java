@@ -34,6 +34,9 @@ public final class DpiHelper {
     }
 
     public static Result setDpi(Context ctx, int targetDpi) {
+        if (targetDpi < 120 || targetDpi > 480) {
+            return new Result(false, "Недопустимый DPI: " + targetDpi);
+        }
         if (!hasWriteSecureSettings(ctx)) {
             return new Result(false, "Нет прав DPI. Запустите установщик M-Кошелёк с галочкой прав.");
         }

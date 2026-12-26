@@ -1,10 +1,14 @@
 package main
 
 import (
+	"archive/zip"
 	"bufio"
+	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	_ "embed"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,17 +24,26 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 const (
-	githubLatestAPI = "https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest"
-	mirPayPhoneURL  = "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk"
-	mirPayWearURL   = "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk"
-	maxAPKBytes     = 200 * 1024 * 1024
+	githubRepo          = "ortailss/mir-wallet-hw3"
+	githubLatestPage    = "https://github.com/" + githubRepo + "/releases/latest"
+	githubLatestAPI     = "https://api.github.com/repos/" + githubRepo + "/releases/latest"
+	mirPayPhoneURL      = "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk"
+	mirPayWearURL       = "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk"
+	pinMirPayCertSHA256 = "4ead9f31ba0a2e8d42143cae06b558788bd4d6299504f84885a550886fb3fed2"
+	pinWalletCertSHA256 = "4b8b35adbd948a1ea6ac716cc48c142dbe19ab980cf6aaa69f3f9e46093c6aec"
+	maxAPKBytes         = 200 * 1024 * 1024
 )
 
-var hcePattern = regexp.MustCompile(`ru\.nspk\.mirpay/[A-Za-z0-9._$]+`)
+var (
+	hcePattern  = regexp.MustCompile(`ru\.nspk\.mirpay/[A-Za-z0-9._$]+`)
+	tagPattern  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	scanRunning atomic.Bool
+)
 
 //go:embed ui.html
 var uiHTML string
@@ -79,21 +92,37 @@ func (s *jobState) finish() {
 
 func randomToken() string {
 	b := make([]byte, 24)
-	_, _ = rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic("CSPRNG failure: " + err.Error())
+	}
 	return hex.EncodeToString(b)
 }
 
 func isAllowedHost(host string, boundPort string, lan bool) bool {
-	h := strings.ToLower(strings.TrimSpace(host))
-	if h == "127.0.0.1:"+boundPort || h == "localhost:"+boundPort {
+	h, p, err := net.SplitHostPort(strings.ToLower(strings.TrimSpace(host)))
+	if err != nil || p != boundPort {
+		return false
+	}
+	if h == "127.0.0.1" || h == "localhost" {
 		return true
 	}
 	if lan {
-		if ip := net.ParseIP(strings.Split(h, ":")[0]); ip != nil && ip.To4() != nil && isPrivateLAN(ip.To4()) {
+		if ip := net.ParseIP(h); ip != nil && ip.To4() != nil && isPrivateLAN(ip.To4()) {
 			return true
 		}
 	}
 	return false
+}
+
+func isAllowedOrigin(origin string, boundPort string, lan bool) bool {
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "http" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	return isAllowedHost(u.Host, boundPort, lan)
 }
 
 func main() {
@@ -125,6 +154,10 @@ func main() {
 			http.Error(w, "Forbidden host", http.StatusForbidden)
 			return false
 		}
+		if !isAllowedOrigin(r.Header.Get("Origin"), port, *lanMode) {
+			http.Error(w, "Cross-origin request blocked", http.StatusForbidden)
+			return false
+		}
 		if sfs := r.Header.Get("Sec-Fetch-Site"); sfs != "" && sfs != "same-origin" && sfs != "none" {
 			http.Error(w, "Cross-site request blocked", http.StatusForbidden)
 			return false
@@ -140,6 +173,7 @@ func main() {
 	setSecurityHeaders := func(w http.ResponseWriter) {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
 	}
 
@@ -154,19 +188,27 @@ func main() {
 		_, _ = io.WriteString(w, uiHTML)
 	})
 	mux.HandleFunc("/api/scan", func(w http.ResponseWriter, r *http.Request) {
+		setSecurityHeaders(w)
 		if !checkAPI(w, r) {
 			return
 		}
-		setSecurityHeaders(w)
+		state.mu.Lock()
+		busy := state.running
+		state.mu.Unlock()
+		if busy || !scanRunning.CompareAndSwap(false, true) {
+			http.Error(w, "Поиск или установка уже выполняются", http.StatusConflict)
+			return
+		}
+		defer scanRunning.Store(false)
 		found := scanLocalADB()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"found": found})
 	})
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+		setSecurityHeaders(w)
 		if !checkAPI(w, r) {
 			return
 		}
-		setSecurityHeaders(w)
 		state.mu.Lock()
 		logs := append([]string{}, state.logs...)
 		running := state.running
@@ -178,6 +220,7 @@ func main() {
 		})
 	})
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
+		setSecurityHeaders(w)
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
 			return
@@ -197,6 +240,10 @@ func main() {
 		}
 		if _, err := validatePrivateTarget(req.Addr); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if scanRunning.Load() {
+			http.Error(w, "Дождитесь завершения поиска часов", http.StatusConflict)
 			return
 		}
 		if !state.reset() {
@@ -223,6 +270,8 @@ func main() {
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 	if err := srv.Serve(ln); err != nil {
@@ -260,15 +309,189 @@ func runInstall(req installReq) {
 	}
 }
 
-func streamInstallAPK(adb *ADBClient, label, apkURL, remotePath string, huaweiWorkaround bool) error {
-	state.logf("Скачивание и передача %s на часы...", label)
+// verifyAPKSigningCertPin parses the APK Signing Block (v2/v3) and verifies that
+// AndroidManifest.xml is present and the signer certificate matches expectedSHA256.
+// Android pm install then cryptographically verifies every byte of the APK against this certificate.
+func verifyAPKSigningCertPin(apkPath, expectedSHA256 string) error {
+	zr, err := zip.OpenReader(apkPath)
+	if err != nil {
+		return fmt.Errorf("APK не является валидным ZIP: %w", err)
+	}
+	hasManifest := false
+	for _, f := range zr.File {
+		if f.Name == "AndroidManifest.xml" {
+			hasManifest = true
+			break
+		}
+	}
+	_ = zr.Close()
+	if !hasManifest {
+		return errors.New("APK не содержит AndroidManifest.xml")
+	}
+
+	f, err := os.Open(apkPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	size := st.Size()
+	tailLen := int64(65557)
+	if size < tailLen {
+		tailLen = size
+	}
+	tail := make([]byte, tailLen)
+	if _, err := f.ReadAt(tail, size-tailLen); err != nil {
+		return err
+	}
+	eocdPos := -1
+	for i := len(tail) - 22; i >= 0; i-- {
+		if binary.LittleEndian.Uint32(tail[i:i+4]) == 0x06054b50 {
+			commentLen := int(binary.LittleEndian.Uint16(tail[i+20 : i+22]))
+			if i+22+commentLen == len(tail) {
+				eocdPos = i
+				break
+			}
+		}
+	}
+	if eocdPos < 0 {
+		return errors.New("не найден ZIP EOCD в APK")
+	}
+	cdOffset := int64(binary.LittleEndian.Uint32(tail[eocdPos+16 : eocdPos+20]))
+	if cdOffset < 32 || cdOffset > size {
+		return errors.New("некорректное смещение Central Directory в APK")
+	}
+	var footer [24]byte
+	if _, err := f.ReadAt(footer[:], cdOffset-24); err != nil {
+		return err
+	}
+	if !bytes.Equal(footer[8:24], []byte("APK Sig Block 42")) {
+		return errors.New("APK не содержит APK Signing Block v2/v3")
+	}
+	blockSize := int64(binary.LittleEndian.Uint64(footer[0:8]))
+	if blockSize < 24 || blockSize > 4*1024*1024 || cdOffset-blockSize-8 < 0 {
+		return errors.New("некорректный размер APK Signing Block")
+	}
+	block := make([]byte, blockSize+8)
+	if _, err := f.ReadAt(block, cdOffset-blockSize-8); err != nil {
+		return err
+	}
+	if int64(binary.LittleEndian.Uint64(block[0:8])) != blockSize {
+		return errors.New("повреждён APK Signing Block")
+	}
+
+	readLP := func(buf []byte) ([]byte, []byte, bool) {
+		if len(buf) < 4 {
+			return nil, nil, false
+		}
+		l := int(binary.LittleEndian.Uint32(buf[0:4]))
+		if l < 0 || 4+l > len(buf) {
+			return nil, nil, false
+		}
+		return buf[4 : 4+l], buf[4+l:], true
+	}
+
+	pos := 8
+	end := len(block) - 24
+	for pos+12 <= end {
+		pairLen := int(binary.LittleEndian.Uint64(block[pos : pos+8]))
+		pos += 8
+		if pairLen < 4 || pos+pairLen > end {
+			break
+		}
+		id := binary.LittleEndian.Uint32(block[pos : pos+4])
+		val := block[pos+4 : pos+pairLen]
+		pos += pairLen
+		if id != 0x7109871a && id != 0xf05368c0 {
+			continue
+		}
+		signers, _, ok := readLP(val)
+		if !ok {
+			continue
+		}
+		for len(signers) > 0 {
+			var signer []byte
+			signer, signers, ok = readLP(signers)
+			if !ok {
+				break
+			}
+			signedData, _, ok := readLP(signer)
+			if !ok {
+				continue
+			}
+			_, rest, ok := readLP(signedData) // skip digests
+			if !ok {
+				continue
+			}
+			certs, _, ok := readLP(rest)
+			if !ok {
+				continue
+			}
+			for len(certs) > 0 {
+				var certDER []byte
+				certDER, certs, ok = readLP(certs)
+				if !ok {
+					break
+				}
+				sum := sha256.Sum256(certDER)
+				if strings.EqualFold(hex.EncodeToString(sum[:]), expectedSHA256) {
+					return nil
+				}
+			}
+		}
+	}
+	return errors.New("сертификат подписи APK не совпадает с доверенным")
+}
+
+func streamInstallAPK(adb *ADBClient, label, apkURL, remotePath, expectedCertSHA256, replacePkgOnMismatch string, huaweiWorkaround bool) error {
+	state.logf("Скачивание %s...", label)
 	resp, err := secureHTTPGet(apkURL, 5*time.Minute)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
-	if err := adb.PushStream(remotePath, resp.Body, resp.ContentLength, maxAPKBytes, func(loaded, total int64) {
+	tmpFile, err := os.CreateTemp("", "mwallet-*.apk")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	written, err := io.Copy(tmpFile, io.LimitReader(resp.Body, maxAPKBytes+1))
+	_ = tmpFile.Close()
+	if err != nil {
+		return err
+	}
+	if written > maxAPKBytes {
+		return errors.New("превышен максимальный размер APK")
+	}
+	if resp.ContentLength > 0 && written != resp.ContentLength {
+		return fmt.Errorf("загрузка прервана (%d из %d байт)", written, resp.ContentLength)
+	}
+
+	state.logf("Проверка подписи %s...", label)
+	if err := verifyAPKSigningCertPin(tmpPath, expectedCertSHA256); err != nil {
+		return err
+	}
+
+	f, err := os.Open(tmpPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	state.logf("Передача %s на часы...", label)
+	pushed := false
+	defer func() {
+		if !pushed {
+			_, _ = adb.Shell("rm -f '" + remotePath + "'")
+		}
+	}()
+	if err := adb.PushStream(remotePath, f, written, maxAPKBytes, func(loaded, total int64) {
 		if total > 0 {
 			state.logf("Передача %s: %d%%", label, loaded*100/total)
 		} else {
@@ -277,20 +500,33 @@ func streamInstallAPK(adb *ADBClient, label, apkURL, remotePath string, huaweiWo
 	}); err != nil {
 		return err
 	}
+	pushed = true
 
 	state.logf("Установка %s...", label)
-	out, err := adb.Shell("pm install -r '" + remotePath + "'")
-	if huaweiWorkaround && (err != nil || !strings.Contains(out, "Success")) {
-		state.logf("Обход блокировки packageinstaller...")
-		func() {
-			_, _ = adb.Shell("pm disable-user --user 0 com.android.packageinstaller")
-			defer func() {
-				_, _ = adb.Shell("pm enable com.android.packageinstaller")
-			}()
-			out, err = adb.Shell("pm install -r '" + remotePath + "'")
-		}()
+	var cmd string
+	if huaweiWorkaround {
+		cmd = "trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; " +
+			"OUT=$(pm install -r '" + remotePath + "' 2>&1); " +
+			"case \"$OUT\" in *Success*) ;; *) " +
+			"pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; " +
+			"OUT=$(pm install -r '" + remotePath + "' 2>&1); " +
+			"pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; " +
+			"echo \"$OUT\""
+	} else {
+		cmd = "trap 'rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; pm install -r '" + remotePath + "' 2>&1"
 	}
-	_, _ = adb.Shell("rm -f '" + remotePath + "'")
+
+	out, err := adb.Shell(cmd)
+	if replacePkgOnMismatch != "" && strings.Contains(out, "INSTALL_FAILED_UPDATE_INCOMPATIBLE") {
+		state.logf("Обновляем подпись %s (переустановка приложения, карты Mir Pay не затрагиваются)...", label)
+		_, _ = adb.Shell("pm uninstall '" + replacePkgOnMismatch + "'")
+		// Re-push since trap cleaned up remotePath
+		_, _ = f.Seek(0, io.SeekStart)
+		if perr := adb.PushStream(remotePath, f, written, maxAPKBytes, nil); perr != nil {
+			return perr
+		}
+		out, err = adb.Shell(cmd)
+	}
 	if err != nil || !strings.Contains(out, "Success") {
 		return fmt.Errorf("ошибка установки %s: %s %v", label, out, err)
 	}
@@ -305,14 +541,14 @@ func runHuawei(adb *ADBClient, req installReq) {
 			state.logf("ОШИБКА поиска M-Кошелёк на GitHub: %v", err)
 			return
 		}
-		if err := streamInstallAPK(adb, "M-Кошелёк "+ver, walletURL, "/data/local/tmp/mirwallet.apk", true); err != nil {
+		if err := streamInstallAPK(adb, "M-Кошелёк "+ver, walletURL, "/data/local/tmp/mirwallet.apk", pinWalletCertSHA256, "ru.hw3.mirpaywallet", true); err != nil {
 			state.logf("ОШИБКА: %v", err)
 			return
 		}
 	}
 
 	if req.InstallMirPay {
-		if err := streamInstallAPK(adb, "Mir Pay (НСПК)", mirPayPhoneURL, "/data/local/tmp/mirpay.apk", true); err != nil {
+		if err := streamInstallAPK(adb, "Mir Pay (НСПК)", mirPayPhoneURL, "/data/local/tmp/mirpay.apk", pinMirPayCertSHA256, "", true); err != nil {
 			state.logf("ОШИБКА: %v", err)
 			return
 		}
@@ -355,15 +591,19 @@ func runHuawei(adb *ADBClient, req installReq) {
 
 func runWearOS(adb *ADBClient, req installReq) {
 	if req.InstallMirPay {
-		if err := streamInstallAPK(adb, "Mir Pay для часов (Wear OS)", mirPayWearURL, "/data/local/tmp/mirpay_wear.apk", false); err != nil {
+		if err := streamInstallAPK(adb, "Mir Pay для часов (Wear OS)", mirPayWearURL, "/data/local/tmp/mirpay_wear.apk", pinMirPayCertSHA256, "", false); err != nil {
 			state.logf("ОШИБКА: %v", err)
 			return
 		}
 	}
 
 	if req.WearBatteryFix {
-		_, _ = adb.Shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
-		state.logf("✓ Применён фикс экономии батареи (RUN_ANY_IN_BACKGROUND ignore)")
+		out, err := adb.Shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
+		if err != nil || strings.Contains(out, "Unknown") || strings.Contains(out, "Error") || strings.Contains(out, "Exception") {
+			state.logf("ℹ Фикс RUN_ANY_IN_BACKGROUND не поддерживается на этой версии Wear OS (не критично)")
+		} else {
+			state.logf("✓ Применён фикс экономии батареи (RUN_ANY_IN_BACKGROUND ignore)")
+		}
 	}
 
 	state.logf("ГОТОВО! Откройте Mir Pay на часах и выключите «Отладку по Wi-Fi».")
@@ -371,13 +611,19 @@ func runWearOS(adb *ADBClient, req installReq) {
 
 func isAllowedRemoteURL(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || !strings.EqualFold(u.Scheme, "https") {
+	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil {
+		return false
+	}
+	if p := u.Port(); p != "" && p != "443" {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
 	switch host {
-	case "api.github.com", "github.com", "objects.githubusercontent.com",
-		"release-assets.githubusercontent.com", "usi3nwfnm7.a.trbcdn.net":
+	case "github.com":
+		return strings.HasPrefix(u.Path, "/"+githubRepo+"/releases/")
+	case "api.github.com":
+		return strings.HasPrefix(u.Path, "/repos/"+githubRepo+"/")
+	case "objects.githubusercontent.com", "release-assets.githubusercontent.com", "usi3nwfnm7.a.trbcdn.net":
 		return true
 	}
 	return false
@@ -403,7 +649,7 @@ func secureHTTPGet(rawURL string, timeout time.Duration) (*http.Response, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "MirWalletInstaller/1.5")
+	req.Header.Set("User-Agent", "MirWalletInstaller/1.6.0")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -416,6 +662,29 @@ func secureHTTPGet(rawURL string, timeout time.Duration) (*http.Response, error)
 }
 
 func fetchLatestWalletAPK() (string, string, error) {
+	// Primary: follow github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
+	noRedir := &http.Client{
+		Timeout: 12 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	if req, err := http.NewRequest("GET", githubLatestPage, nil); err == nil {
+		req.Header.Set("User-Agent", "MirWalletInstaller/1.6.0")
+		if resp, err := noRedir.Do(req); err == nil {
+			loc := resp.Header.Get("Location")
+			resp.Body.Close()
+			if idx := strings.LastIndex(loc, "/releases/tag/"); idx >= 0 {
+				tag := strings.Split(loc[idx+len("/releases/tag/"):], "?")[0]
+				if tagPattern.MatchString(tag) {
+					dl := fmt.Sprintf("https://github.com/%s/releases/download/%s/MirWalletHW3.apk", githubRepo, tag)
+					return dl, tag, nil
+				}
+			}
+		}
+	}
+
+	// Fallback: GitHub REST API
 	resp, err := secureHTTPGet(githubLatestAPI, 15*time.Second)
 	if err != nil {
 		return "", "", err
@@ -528,6 +797,7 @@ func isVirtualIface(name string) bool {
 		"tun", "utun", "tap", "wg", "tailscale", "docker", "br-", "veth",
 		"virbr", "clash", "mihomo", "sing", "ppp", "zt", "lo", "vpn",
 		"vethernet", "wsl", "vmware", "virtualbox", "vbox", "bridge", "awdl", "llw", "anpi",
+		"amnezia", "xray", "v2ray", "nekoray", "nord", "proton", "mullvad", "radmin", "hyper-v", "zerotier",
 	} {
 		if strings.Contains(n, kw) {
 			return true

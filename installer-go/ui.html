@@ -72,7 +72,7 @@
     <div class="row">
       <button class="primary" id="btnRun" onclick="startInstall()">Установить и настроить</button>
     </div>
-    <div class="hint">Перед запуском: включите PIN-код, подключите часы к той же Wi-Fi сети, включите «Отладку по Wi-Fi» и держите экран включённым, чтобы нажать «Всегда разрешать».</div>
+    <div class="hint">Перед запуском: временно <strong>выключите VPN</strong> на компьютере, включите PIN-код на часах, подключите часы к той же Wi-Fi сети, включите «Отладку по Wi-Fi» и <strong>держите экран часов включённым</strong>.</div>
   </div>
 
   <div class="card">
@@ -82,8 +82,12 @@
 
 <script>
 const TOKEN = new URLSearchParams(location.search).get('token') || '';
+if (TOKEN && history.replaceState) {
+  try { history.replaceState(null, '', '/'); } catch (e) {}
+}
 let mode = 'huawei';
 let pollTimer = null;
+let pollFails = 0;
 
 function apiHeaders(extra) {
   return Object.assign({'X-Installer-Token': TOKEN}, extra || {});
@@ -99,18 +103,21 @@ function setMode(m) {
 
 async function scanWatches() {
   const btn = document.getElementById('btnScan');
+  const runBtn = document.getElementById('btnRun');
   const row = document.getElementById('foundRow');
+  if (runBtn.disabled) return;
   btn.disabled = true;
+  runBtn.disabled = true;
   btn.textContent = 'Поиск...';
   row.innerHTML = '';
-  document.getElementById('log').textContent = 'Ищем часы с включённой «Отладкой по Wi-Fi» в локальной сети...';
+  document.getElementById('log').textContent = 'Ищем часы с включённой «Отладкой по Wi-Fi» в локальной сети...\n(Экран часов должен быть включён, а VPN — выключен)';
   try {
     const r = await fetch('/api/scan', {headers: apiHeaders()});
     if (!r.ok) throw new Error(await r.text());
     const data = await r.json();
     const list = data.found || [];
     if (list.length === 0) {
-      document.getElementById('log').textContent = 'Часы не найдены. Убедитесь, что «Отладка по Wi-Fi» включена и часы в той же сети, или введите IP вручную.';
+      document.getElementById('log').textContent = 'Часы не найдены. Проверьте: 1) экран часов включён, 2) VPN выключен, 3) часы в той же Wi-Fi сети, или введите IP вручную.';
     } else {
       document.getElementById('addr').value = list[0];
       document.getElementById('log').textContent = '✓ Найдены часы: ' + list.join(', ') + '\nАдрес подставлен — нажмите «Установить и настроить».';
@@ -130,6 +137,7 @@ async function scanWatches() {
     document.getElementById('log').textContent = 'Ошибка поиска: ' + e.message;
   } finally {
     btn.disabled = false;
+    runBtn.disabled = false;
     btn.textContent = '🔍 Найти';
   }
 }
@@ -137,9 +145,6 @@ async function scanWatches() {
 async function startInstall() {
   const addr = document.getElementById('addr').value.trim();
   if (!addr) { alert('Введите IP-адрес часов или нажмите «🔍 Найти»'); return; }
-  const btn = document.getElementById('btnRun');
-  btn.disabled = true;
-  document.getElementById('log').textContent = 'Запуск...';
 
   const body = {
     mode,
@@ -149,6 +154,17 @@ async function startInstall() {
     configurePerms: document.getElementById('hwPerms').checked,
     wearBatteryFix: document.getElementById('wearBattery').checked
   };
+  const anySelected = mode === 'huawei'
+    ? (body.installWallet || body.installMirPay || body.configurePerms)
+    : (body.installMirPay || body.wearBatteryFix);
+  if (!anySelected) { alert('Выберите хотя бы один пункт для установки'); return; }
+
+  const btn = document.getElementById('btnRun');
+  const scanBtn = document.getElementById('btnScan');
+  btn.disabled = true;
+  scanBtn.disabled = true;
+  pollFails = 0;
+  document.getElementById('log').textContent = 'Запуск...';
 
   try {
     const resp = await fetch('/api/install', {
@@ -161,6 +177,7 @@ async function startInstall() {
   } catch (e) {
     document.getElementById('log').textContent = 'Ошибка: ' + e.message;
     btn.disabled = false;
+    scanBtn.disabled = false;
   }
 }
 
@@ -168,8 +185,9 @@ async function pollLogs() {
   if (pollTimer) clearTimeout(pollTimer);
   try {
     const r = await fetch('/api/status', {headers: apiHeaders()});
-    if (!r.ok) return;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const st = await r.json();
+    pollFails = 0;
     const logs = st.logs || [];
     if (logs.length > 0) {
       const el = document.getElementById('log');
@@ -178,12 +196,21 @@ async function pollLogs() {
     }
     if (st.running) {
       document.getElementById('btnRun').disabled = true;
+      document.getElementById('btnScan').disabled = true;
       pollTimer = setTimeout(pollLogs, 600);
     } else {
       document.getElementById('btnRun').disabled = false;
+      document.getElementById('btnScan').disabled = false;
     }
   } catch (e) {
-    pollTimer = setTimeout(pollLogs, 1200);
+    pollFails++;
+    if (pollFails >= 4) {
+      document.getElementById('log').textContent += '\n[!] Потеряна связь с локальным сервером установщика (возможно, окно программы закрыто).';
+      document.getElementById('btnRun').disabled = false;
+      document.getElementById('btnScan').disabled = false;
+    } else {
+      pollTimer = setTimeout(pollLogs, 1200);
+    }
   }
 }
 

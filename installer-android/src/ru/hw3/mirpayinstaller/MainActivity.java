@@ -2,9 +2,14 @@ package ru.hw3.mirpayinstaller;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,6 +29,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -34,6 +43,7 @@ import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,12 +60,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
+    private static final String GITHUB_REPO = "ortailss/mir-wallet-hw3";
+    private static final String GITHUB_LATEST_REDIRECT =
+            "https://github.com/" + GITHUB_REPO + "/releases/latest";
     private static final String GITHUB_LATEST_URL =
-            "https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest";
+            "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
     private static final String MIRPAY_PHONE_URL =
             "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk";
     private static final String MIRPAY_WEAR_URL =
             "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk";
+    private static final String PIN_MIRPAY_CERT_SHA256 =
+            "4ead9f31ba0a2e8d42143cae06b558788bd4d6299504f84885a550886fb3fed2";
+    private static final String PIN_WALLET_CERT_SHA256 =
+            "4b8b35adbd948a1ea6ac716cc48c142dbe19ab980cf6aaa69f3f9e46093c6aec";
     private static final long MAX_APK_BYTES = 200L * 1024L * 1024L;
     private static final Pattern HCE_PATTERN = Pattern.compile("ru\\.nspk\\.mirpay/[A-Za-z0-9._$]+");
 
@@ -70,6 +87,7 @@ public final class MainActivity extends Activity {
     private TextView tabWear;
     private EditText addrInput;
     private TextView btnScan;
+    private LinearLayout foundRow;
     private LinearLayout optsHuawei;
     private LinearLayout optsWear;
     private CheckBox chkWallet;
@@ -166,6 +184,14 @@ public final class MainActivity extends Activity {
         ipRow.addView(btnScan);
         root.addView(ipRow);
 
+        foundRow = new LinearLayout(this);
+        foundRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams foundLp = matchWrap();
+        foundLp.topMargin = dp(6);
+        foundRow.setLayoutParams(foundLp);
+        foundRow.setVisibility(View.GONE);
+        root.addView(foundRow);
+
         optsHuawei = new LinearLayout(this);
         optsHuawei.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams optLp = matchWrap();
@@ -184,8 +210,16 @@ public final class MainActivity extends Activity {
         optsWear.setLayoutParams(optLp);
         chkMirWear = makeCheck("Установить Mir Pay для часов (ru.nspk.mirpay.wear)", true);
         chkBattery = makeCheck("Применить фикс батареи (RUN_ANY_IN_BACKGROUND)", true);
+        TextView wearNote = new TextView(this);
+        wearNote.setText("Для Wear OS 4 / 5 (Galaxy Watch 4–8, Pixel Watch, Xiaomi Watch 2, OnePlus Watch 2/3) используйте официальный WearPlay из RuStore.");
+        wearNote.setTextColor(0xFF8A99AD);
+        wearNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        LinearLayout.LayoutParams wnLp = matchWrap();
+        wnLp.topMargin = dp(6);
+        wearNote.setLayoutParams(wnLp);
         optsWear.addView(chkMirWear);
         optsWear.addView(chkBattery);
+        optsWear.addView(wearNote);
         root.addView(optsWear);
 
         btnRun = new TextView(this);
@@ -276,13 +310,38 @@ public final class MainActivity extends Activity {
                 scanning = false;
                 btnScan.setText("🔍 Найти");
                 btnScan.setAlpha(1f);
+                foundRow.removeAllViews();
                 if (found.isEmpty()) {
-                    appendLog("Часы не найдены. Проверьте «Отладку по Wi-Fi» или введите IP вручную.");
+                    foundRow.setVisibility(View.GONE);
+                    appendLog("Часы не найдены. Проверьте: экран часов включён, VPN выключен, «Отладка по Wi-Fi» активна.");
                 } else {
                     String first = found.get(0);
                     addrInput.setText(first);
                     sp.edit().putString("last_addr", first).apply();
-                    appendLog("✓ Найдены часы: " + found + ". Адрес подставлен!");
+                    if (found.size() > 1) {
+                        foundRow.setVisibility(View.VISIBLE);
+                        for (String dev : found) {
+                            TextView chip = new TextView(this);
+                            chip.setText(dev);
+                            chip.setTextColor(Color.WHITE);
+                            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                            chip.setPadding(dp(10), dp(6), dp(10), dp(6));
+                            chip.setBackground(roundRect(0xFF141D2B, 0xFF2EE58C, 8));
+                            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                            clp.rightMargin = dp(6);
+                            chip.setLayoutParams(clp);
+                            chip.setOnClickListener(v -> {
+                                addrInput.setText(dev);
+                                sp.edit().putString("last_addr", dev).apply();
+                            });
+                            foundRow.addView(chip);
+                        }
+                        appendLog("✓ Найдено несколько устройств: " + found + ". Выберите нужное кнопкой выше!");
+                    } else {
+                        foundRow.setVisibility(View.GONE);
+                        appendLog("✓ Найдены часы: " + first + ". Адрес подставлен!");
+                    }
                 }
             });
         }).start();
@@ -350,7 +409,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startInstall() {
-        if (running) return;
+        if (running || scanning) return;
         final String addr = addrInput.getText().toString().trim();
         try {
             AdbClient.parsePrivateTarget(addr);
@@ -365,9 +424,15 @@ public final class MainActivity extends Activity {
         final boolean doMir = isWear ? chkMirWear.isChecked() : chkMirPhone.isChecked();
         final boolean doPerms = chkPerms.isChecked();
         final boolean doBat = chkBattery.isChecked();
+        boolean anySelected = isWear ? (doMir || doBat) : (doWallet || doMir || doPerms);
+        if (!anySelected) {
+            appendLog("Выберите хотя бы один пункт для установки.");
+            return;
+        }
 
         running = true;
         btnRun.setAlpha(0.5f);
+        btnScan.setAlpha(0.5f);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         logView.setText("");
         appendLog("Подключение к " + addr + "...");
@@ -380,20 +445,27 @@ public final class MainActivity extends Activity {
 
                 if (isWear) {
                     if (doMir) {
-                        streamInstallApk(adb, "Mir Pay для часов", MIRPAY_WEAR_URL, "/data/local/tmp/mirpay_wear.apk", false);
+                        streamInstallApk(adb, "Mir Pay для часов", MIRPAY_WEAR_URL, "/data/local/tmp/mirpay_wear.apk",
+                                "ru.nspk.mirpay.wear", PIN_MIRPAY_CERT_SHA256, null, false);
                     }
                     if (doBat) {
-                        adb.shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore");
-                        appendLog("✓ Фикс батареи применён");
+                        String bOut = adb.shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore");
+                        if (bOut.contains("Unknown") || bOut.contains("Error") || bOut.contains("Exception")) {
+                            appendLog("ℹ Фикс RUN_ANY_IN_BACKGROUND не поддерживается на этой версии Wear OS (не критично)");
+                        } else {
+                            appendLog("✓ Фикс батареи применён");
+                        }
                     }
                     appendLog("ГОТОВО! Откройте Mir Pay на часах и выключите «Отладку по Wi-Fi».");
                 } else {
                     if (doWallet) {
                         String[] info = fetchLatestWalletApk();
-                        streamInstallApk(adb, "M-Кошелёк " + info[1], info[0], "/data/local/tmp/mirwallet.apk", true);
+                        streamInstallApk(adb, "M-Кошелёк " + info[1], info[0], "/data/local/tmp/mirwallet.apk",
+                                "ru.hw3.mirpaywallet", PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", true);
                     }
                     if (doMir) {
-                        streamInstallApk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE_URL, "/data/local/tmp/mirpay.apk", true);
+                        streamInstallApk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE_URL, "/data/local/tmp/mirpay.apk",
+                                "ru.nspk.mirpay", PIN_MIRPAY_CERT_SHA256, null, true);
                     }
                     if (doPerms) {
                         appendLog("Выдача прав DPI, NFC, обновлений и отключение камеры Mir Pay...");
@@ -430,64 +502,175 @@ public final class MainActivity extends Activity {
                 main.post(() -> {
                     running = false;
                     btnRun.setAlpha(1f);
+                    btnScan.setAlpha(1f);
                     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 });
             }
         }).start();
     }
 
-    private void streamInstallApk(AdbClient adb, String label, String url, String remotePath, boolean huaweiWorkaround) throws Exception {
-        appendLog("Скачивание и передача " + label + " на часы...");
-        HttpURLConnection conn = openConn(url);
-        int code = conn.getResponseCode();
-        if (code != 200) {
-            conn.disconnect();
-            throw new IllegalStateException("HTTP " + code);
+    @SuppressWarnings("deprecation")
+    private void verifyApkCert(File apkFile, String expectedPkg, String expectedCertSha256) throws Exception {
+        PackageManager pm = getApplicationContext().getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES
+                : PackageManager.GET_SIGNATURES;
+        PackageInfo pi = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
+        if (pi == null) throw new SecurityException("Повреждённый APK или отсутствует подпись");
+        if (!expectedPkg.equals(pi.packageName)) {
+            throw new SecurityException("Неожиданный пакет APK: " + pi.packageName);
         }
-        long total = conn.getContentLengthLong();
-        try (InputStream in = conn.getInputStream()) {
-            adb.pushStream(remotePath, in, total, MAX_APK_BYTES, (loaded, tot) -> {
-                if (tot > 0) {
-                    appendLog("Передача " + label + ": " + ((loaded * 100L) / tot) + "%");
-                } else {
-                    appendLog(String.format(Locale.US, "Передача %s: %.1f МБ", label, loaded / (1024.0 * 1024.0)));
+        Signature[] sigs = null;
+        if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
+            SigningInfo si = pi.signingInfo;
+            sigs = si.hasMultipleSigners() ? si.getApkContentsSigners() : si.getSigningCertificateHistory();
+        } else {
+            sigs = pi.signatures;
+        }
+        if (sigs == null || sigs.length == 0) throw new SecurityException("APK не подписан");
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        for (Signature s : sigs) {
+            byte[] d = md.digest(s.toByteArray());
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : d) hex.append(String.format(Locale.US, "%02x", b & 0xff));
+            if (expectedCertSha256.equalsIgnoreCase(hex.toString())) return;
+        }
+        throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
+    }
+
+    private void streamInstallApk(AdbClient adb, String label, String url, String remotePath,
+                                  String expectedPkg, String expectedCertSha256,
+                                  String replacePkgOnMismatch, boolean huaweiWorkaround) throws Exception {
+        appendLog("Скачивание " + label + "...");
+        File tmpApk = new File(getCacheDir(), expectedPkg + ".apk");
+        try {
+            HttpURLConnection conn = openConn(url);
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                conn.disconnect();
+                throw new IllegalStateException("HTTP " + code);
+            }
+            long total = conn.getContentLengthLong();
+            if (total > MAX_APK_BYTES) {
+                conn.disconnect();
+                throw new IllegalStateException("Слишком большой APK");
+            }
+            try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tmpApk)) {
+                byte[] buf = new byte[32768];
+                byte[] magic = new byte[4];
+                int magicRead = 0;
+                long got = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    if (magicRead < 4) {
+                        int take = Math.min(4 - magicRead, n);
+                        System.arraycopy(buf, 0, magic, magicRead, take);
+                        magicRead += take;
+                        if (magicRead == 4 && (magic[0] != 0x50 || magic[1] != 0x4b || magic[2] != 0x03 || magic[3] != 0x04)) {
+                            throw new IOException("Загруженный файл не является APK");
+                        }
+                    }
+                    got += n;
+                    if (got > MAX_APK_BYTES) throw new IOException("Превышен размер APK");
+                    fos.write(buf, 0, n);
                 }
-            });
-        } finally {
-            conn.disconnect();
-        }
-        appendLog("Установка " + label + "...");
-        String out = adb.shell("pm install -r '" + remotePath + "'");
-        if (huaweiWorkaround && !out.contains("Success")) {
-            appendLog("Обход блокировки packageinstaller...");
-            try {
-                adb.shell("pm disable-user --user 0 com.android.packageinstaller");
-                out = adb.shell("pm install -r '" + remotePath + "'");
+                if (magicRead < 4) throw new IOException("Пустой ответ сервера");
+                if (total > 0 && got != total) throw new IOException("Загрузка оборвалась (" + got + "/" + total + ")");
+                fos.getFD().sync();
             } finally {
-                try {
-                    adb.shell("pm enable com.android.packageinstaller");
-                } catch (Throwable ignored) {
+                conn.disconnect();
+            }
+
+            appendLog("Проверка подписи " + label + "...");
+            verifyApkCert(tmpApk, expectedPkg, expectedCertSha256);
+
+            appendLog("Передача " + label + " на часы...");
+            boolean pushed = false;
+            try (InputStream fin = new FileInputStream(tmpApk)) {
+                adb.pushStream(remotePath, fin, tmpApk.length(), MAX_APK_BYTES, (loaded, tot) -> {
+                    if (tot > 0) {
+                        appendLog("Передача " + label + ": " + ((loaded * 100L) / tot) + "%");
+                    } else {
+                        appendLog(String.format(Locale.US, "Передача %s: %.1f МБ", label, loaded / (1024.0 * 1024.0)));
+                    }
+                });
+                pushed = true;
+            } finally {
+                if (!pushed) {
+                    try { adb.shell("rm -f '" + remotePath + "'"); } catch (Throwable ignored) {}
                 }
             }
+
+            appendLog("Установка " + label + "...");
+            String cmd = huaweiWorkaround
+                    ? ("trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; "
+                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                        + "case \"$OUT\" in *Success*) ;; *) "
+                        + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
+                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                        + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
+                        + "echo \"$OUT\"")
+                    : ("trap 'rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; pm install -r '" + remotePath + "' 2>&1");
+
+            String out = adb.shell(cmd);
+            if (replacePkgOnMismatch != null && out.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) {
+                appendLog("Обновляем подпись " + label + " (карты Mir Pay не затрагиваются)...");
+                adb.shell("pm uninstall '" + replacePkgOnMismatch + "'");
+                try (InputStream fin2 = new FileInputStream(tmpApk)) {
+                    adb.pushStream(remotePath, fin2, tmpApk.length(), MAX_APK_BYTES, null);
+                }
+                out = adb.shell(cmd);
+            }
+            if (!out.contains("Success")) {
+                throw new IllegalStateException("Установка " + label + " не удалась: " + out);
+            }
+            appendLog("✓ " + label + " установлен!");
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tmpApk.delete();
         }
-        adb.shell("rm -f '" + remotePath + "'");
-        if (!out.contains("Success")) {
-            throw new IllegalStateException("Установка " + label + " не удалась: " + out);
-        }
-        appendLog("✓ " + label + " установлен!");
     }
 
     private String[] fetchLatestWalletApk() throws Exception {
+        // Primary: github.com/releases/latest redirect (avoids 60 req/hr API rate limit)
+        try {
+            URL u = new URL(GITHUB_LATEST_REDIRECT);
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/1.6.0");
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            c.disconnect();
+            if ((code == 301 || code == 302 || code == 307 || code == 308) && loc != null) {
+                int idx = loc.lastIndexOf("/releases/tag/");
+                if (idx >= 0) {
+                    String tag = loc.substring(idx + "/releases/tag/".length()).trim();
+                    int q = tag.indexOf('?');
+                    if (q >= 0) tag = tag.substring(0, q);
+                    if (!tag.isEmpty() && tag.matches("[A-Za-z0-9._-]+")) {
+                        String dl = "https://github.com/" + GITHUB_REPO + "/releases/download/" + tag + "/MirWalletHW3.apk";
+                        return new String[] { dl, tag };
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
         HttpURLConnection conn = openConn(GITHUB_LATEST_URL);
-        if (conn.getResponseCode() != 200) {
-            int c = conn.getResponseCode();
+        int code = conn.getResponseCode();
+        if (code != 200) {
             conn.disconnect();
-            throw new IllegalStateException("GitHub HTTP " + c);
+            throw new IllegalStateException("GitHub HTTP " + code);
         }
         StringBuilder sb = new StringBuilder();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = br.readLine()) != null && sb.length() < 512 * 1024) sb.append(line);
+            char[] buf = new char[4096];
+            int n;
+            while ((n = br.read(buf)) > 0 && sb.length() < 512 * 1024) {
+                sb.append(buf, 0, n);
+            }
         } finally {
             conn.disconnect();
         }
@@ -510,10 +693,14 @@ public final class MainActivity extends Activity {
         try {
             URL u = new URL(raw);
             if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            if (u.getUserInfo() != null) return false;
+            int port = u.getPort();
+            if (port != -1 && port != 443) return false;
             String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.US) : "";
-            return host.equals("api.github.com")
-                    || host.equals("github.com")
-                    || host.equals("objects.githubusercontent.com")
+            String path = u.getPath() != null ? u.getPath() : "";
+            if (host.equals("github.com")) return path.startsWith("/" + GITHUB_REPO + "/releases/");
+            if (host.equals("api.github.com")) return path.startsWith("/repos/" + GITHUB_REPO + "/");
+            return host.equals("objects.githubusercontent.com")
                     || host.equals("release-assets.githubusercontent.com")
                     || host.equals("usi3nwfnm7.a.trbcdn.net");
         } catch (Throwable t) {

@@ -186,7 +186,7 @@ func DialADB(rawAddr string, logFn func(string)) (*ADBClient, error) {
 
 	sentSig := false
 	sentPub := false
-	for {
+	for iter := 0; iter < 16; iter++ {
 		timeout := 15 * time.Second
 		if sentPub {
 			timeout = 90 * time.Second
@@ -195,6 +195,9 @@ func DialADB(rawAddr string, logFn func(string)) (*ADBClient, error) {
 		pkt, err := c.readPacket()
 		if err != nil {
 			_ = conn.Close()
+			if sentPub {
+				return nil, fmt.Errorf("отладка не подтверждена на часах (%w)", err)
+			}
 			return nil, fmt.Errorf("ошибка рукопожатия ADB: %w", err)
 		}
 
@@ -250,6 +253,8 @@ func DialADB(rawAddr string, logFn func(string)) (*ADBClient, error) {
 			}
 		}
 	}
+	_ = conn.Close()
+	return nil, errors.New("слишком много пакетов при рукопожатии ADB")
 }
 
 func (c *ADBClient) Close() error {
@@ -295,6 +300,7 @@ func (c *ADBClient) readPacket() (*adbPacket, error) {
 	arg0 := binary.LittleEndian.Uint32(hdr[4:8])
 	arg1 := binary.LittleEndian.Uint32(hdr[8:12])
 	dlen := binary.LittleEndian.Uint32(hdr[12:16])
+	csum := binary.LittleEndian.Uint32(hdr[16:20])
 	magic := binary.LittleEndian.Uint32(hdr[20:24])
 	if magic != (cmd ^ 0xffffffff) {
 		return nil, errors.New("повреждённый заголовок ADB")
@@ -307,6 +313,9 @@ func (c *ADBClient) readPacket() (*adbPacket, error) {
 		data = make([]byte, dlen)
 		if _, err := io.ReadFull(c.conn, data); err != nil {
 			return nil, err
+		}
+		if csum != 0 && checksum(data) != csum {
+			return nil, errors.New("несовпадение контрольной суммы пакета ADB")
 		}
 	}
 	return &adbPacket{cmd: cmd, arg0: arg0, arg1: arg1, data: data}, nil
@@ -355,6 +364,10 @@ func (c *ADBClient) Shell(command string) (string, error) {
 		}
 		switch pkt.cmd {
 		case cmdWRTE:
+			if out.Len()+len(pkt.data) > 4*1024*1024 {
+				_ = c.writePacket(cmdCLSE, localID, remoteID, nil)
+				return out.String(), errors.New("слишком большой вывод команды ADB")
+			}
 			out.Write(pkt.data)
 			if err := c.writePacket(cmdOKAY, localID, remoteID, nil); err != nil {
 				return out.String(), err
@@ -428,16 +441,22 @@ func (c *ADBClient) PushStream(remotePath string, src io.Reader, totalBytes, max
 
 	var sent int64
 	var lastReport int64
-	checkedMagic := false
+	var magic [4]byte
+	magicRead := 0
 
 	for {
 		n, rerr := src.Read(readBuf)
 		if n > 0 {
-			if !checkedMagic {
-				if n < 4 || readBuf[0] != 0x50 || readBuf[1] != 0x4b || readBuf[2] != 0x03 || readBuf[3] != 0x04 {
+			if magicRead < 4 {
+				take := 4 - magicRead
+				if n < take {
+					take = n
+				}
+				copy(magic[magicRead:magicRead+take], readBuf[:take])
+				magicRead += take
+				if magicRead == 4 && (magic[0] != 0x50 || magic[1] != 0x4b || magic[2] != 0x03 || magic[3] != 0x04) {
 					return errors.New("загруженный файл не является корректным APK")
 				}
-				checkedMagic = true
 			}
 			sent += int64(n)
 			if maxBytes > 0 && sent > maxBytes {
@@ -460,8 +479,11 @@ func (c *ADBClient) PushStream(remotePath string, src io.Reader, totalBytes, max
 			return rerr
 		}
 	}
-	if !checkedMagic {
-		return errors.New("пустой ответ от сервера")
+	if magicRead < 4 {
+		return errors.New("пустой или повреждённый APK")
+	}
+	if totalBytes > 0 && sent != totalBytes {
+		return fmt.Errorf("передача прервана (%d из %d байт)", sent, totalBytes)
 	}
 
 	donePkt := make([]byte, 8)

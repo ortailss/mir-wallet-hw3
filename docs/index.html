@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="referrer" content="no-referrer"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'"/>
 <title>M-Кошелёк — Mir Pay (Мир Пэй) на Huawei Watch 3 / 4 и Wear OS</title>
 <link rel="icon" type="image/png" href="icon.png"/>
 <link rel="apple-touch-icon" href="icon.png"/>
@@ -33,7 +35,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "1.5.2",
+      "softwareVersion": "1.6.0",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -138,7 +140,7 @@
   .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
   @media(max-width:820px){.cta-row{justify-content:center}}
   .btn{
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;
     padding:13px 20px;border-radius:13px;font-weight:700;font-size:14.5px;
     text-decoration:none;cursor:pointer;border:1px solid transparent;transition:.16s transform,.16s opacity,.16s border-color;
   }
@@ -269,9 +271,10 @@
   .compat p{margin:0;color:var(--muted);font-size:13.5px}
 
   /* Visual Watch Mockup Guides */
-  .seg{display:inline-flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:18px}
+  .seg{display:inline-flex;max-width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:18px}
   .seg button{border:none;background:transparent;color:var(--muted);padding:9px 16px;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer}
   .seg button.active{background:var(--accent);color:#042012}
+  @media(max-width:440px){.seg{display:grid;grid-template-columns:1fr 1fr;width:100%}.seg button{padding:9px 8px;font-size:12.5px}}
 
   .step-card{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;align-items:center;text-align:center}
   .step-num{font-size:11.5px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
@@ -318,14 +321,16 @@
   .steps-list{padding-left:20px;margin:8px 0}
   .steps-list li{margin-bottom:8px;color:#dce5f0;font-size:14px}
 
-  .app-preview{background:#090d12;border:1px solid var(--line2);border-radius:16px;padding:16px;margin-top:14px}
-  .ap-bar{display:flex;align-items:center;gap:6px;margin-bottom:12px}
-  .ap-bar i{width:9px;height:9px;border-radius:50%;background:#2b3647;display:block}
-  .ap-bar span{margin-left:6px;font-size:12px;color:var(--muted);font-family:ui-monospace,monospace}
+  .app-preview{background:#090d12;border:1px solid var(--line2);border-radius:16px;padding:16px;margin-top:14px;overflow:hidden}
+  .ap-bar{display:flex;align-items:center;gap:6px;margin-bottom:12px;min-width:0}
+  .ap-bar i{width:9px;height:9px;border-radius:50%;background:#2b3647;display:block;flex-shrink:0}
+  .ap-bar span{margin-left:6px;font-size:12px;color:var(--muted);font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ap-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  @media(max-width:440px){.ap-tabs{grid-template-columns:1fr}}
   .ap-tab{padding:8px 10px;border-radius:9px;background:#111824;border:1px solid var(--line);font-size:12px;color:var(--muted)}
   .ap-tab.on{border-color:var(--accent);background:#10261d;color:#fff;font-weight:700}
-  .ap-input{padding:9px 12px;border-radius:9px;background:#121923;border:1px solid var(--line2);font-family:ui-monospace,monospace;font-size:13px;color:#dce9f7;margin-bottom:10px}
+  .ap-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .ap-input{flex:1 1 160px;min-width:0;padding:9px 12px;border-radius:9px;background:#121923;border:1px solid var(--line2);font-family:ui-monospace,monospace;font-size:13px;color:#dce9f7;margin:0}
   .ap-btn{padding:10px;border-radius:10px;background:var(--accent);color:#042012;font-weight:800;font-size:13px;text-align:center}
 
   /* FAQ */
@@ -357,7 +362,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.5.2</span></div>
+      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.6.0</span></div>
       <h1>Удобная оплата часами через <span class="nw">Mir&nbsp;Pay</span> — без&nbsp;Bugjaeger и&nbsp;сложных команд</h1>
       <p class="lead">
         <strong>M-Кошелёк</strong> делает повседневную оплату на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> по-настоящему удобной, а&nbsp;единый установщик за&nbsp;пару минут настроит всё автоматически — и&nbsp;для&nbsp;Huawei, и&nbsp;для&nbsp;<span class="nw">Wear&nbsp;OS</span>.
@@ -406,7 +411,7 @@
             <div class="w-timer">45с</div>
             <div class="w-cbtn mir">MIR</div>
           </div>
-          <div class="w-hint">поднесите к терминалу</div>
+          <div class="w-hint">к терминалу</div>
         </div>
       </div>
       <div class="swatches" aria-label="Примерка дизайна карты">
@@ -462,19 +467,19 @@
     <div class="checker" id="watchChecker">
       <div class="chk-label">1. Какие у вас часы?</div>
       <div class="chk-row" role="tablist" aria-label="Выбор модели часов">
-        <button class="chk-pill active" data-watch="hw34" onclick="selectWatch('hw34')">Huawei Watch 3 / 4</button>
-        <button class="chk-pill" data-watch="wear23" onclick="selectWatch('wear23')">Wear OS 2 / 3</button>
-        <button class="chk-pill" data-watch="wear45" onclick="selectWatch('wear45')">Wear OS 4 / 5</button>
-        <button class="chk-pill" data-watch="hw5" onclick="selectWatch('hw5')">Huawei Watch 5</button>
-        <button class="chk-pill" data-watch="hwgt" onclick="selectWatch('hwgt')">Huawei GT / Fit</button>
-        <button class="chk-pill" data-watch="apple" onclick="selectWatch('apple')">Apple Watch</button>
-        <button class="chk-pill" data-watch="other" onclick="selectWatch('other')">Amazfit / Garmin / др.</button>
+        <button class="chk-pill active" role="tab" aria-selected="true" data-watch="hw34" onclick="selectWatch('hw34')">Huawei Watch 3 / 4</button>
+        <button class="chk-pill" role="tab" aria-selected="false" data-watch="wear23" onclick="selectWatch('wear23')">Wear OS 2 / 3</button>
+        <button class="chk-pill" role="tab" aria-selected="false" data-watch="wear45" onclick="selectWatch('wear45')">Wear OS 4 / 5</button>
+        <button class="chk-pill" role="tab" aria-selected="false" data-watch="hw5" onclick="selectWatch('hw5')">Huawei Watch 5</button>
+        <button class="chk-pill" role="tab" aria-selected="false" data-watch="hwgt" onclick="selectWatch('hwgt')">Huawei GT / Fit</button>
+        <button class="chk-pill" role="tab" aria-selected="false" data-watch="apple" onclick="selectWatch('apple')">Apple Watch</button>
+        <button class="chk-pill" role="tab" aria-selected="false" data-watch="other" onclick="selectWatch('other')">Amazfit / Garmin / др.</button>
       </div>
 
       <div class="chk-label">2. Ваш основной телефон</div>
       <div class="chk-phone" role="tablist" aria-label="Выбор телефона">
-        <button class="active" id="ph-android" onclick="selectPhone('android')">📱 Android</button>
-        <button id="ph-iphone" onclick="selectPhone('iphone')">🍏 iPhone</button>
+        <button class="active" role="tab" aria-selected="true" id="ph-android" onclick="selectPhone('android')">📱 Android</button>
+        <button role="tab" aria-selected="false" id="ph-iphone" onclick="selectPhone('iphone')">🍏 iPhone</button>
       </div>
 
       <div class="chk-res st-ok" id="chkRes" aria-live="polite"></div>
@@ -605,7 +610,7 @@
           <div class="mw-title">Для разработчиков</div>
           <div class="mw-row hl"><span>Отладка по ADB</span><span class="mw-toggle"></span></div>
           <div class="mw-row hl"><span>Отладка по Wi-Fi</span><span class="mw-toggle"></span></div>
-          <div class="mw-ip">192.168.1.42:37891</div>
+          <div class="mw-ip">192.168.1.42:5555</div>
         </div>
         <h3>Включите отладку по Wi-Fi</h3>
         <p>Включите <strong>Отладку по ADB</strong> и <strong>Беспроводную отладку (Wi-Fi)</strong> — под переключателем появится <code>IP:ПОРТ</code>. <strong>Держите экран часов включённым</strong> во время поиска и установки, чтобы Wi-Fi не уснул.</p>
@@ -665,7 +670,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "exec(__import__('urllib.request').request.urlopen('https://ortailss.github.io/mir-wallet-hw3/iphone-install.py').read().decode())"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u).read(),exec(d.decode()) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('ac180323de0e4b593ae655425fa530d4fcdf8684c8d4432881ef13bea35225ef','https://github.com/ortailss/mir-wallet-hw3/releases/download/v1.6.0/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>
@@ -690,13 +695,13 @@
       </p>
 
       <div class="app-preview">
-        <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1:8765 — окно единого установщика</span></div>
+        <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1 — окно единого установщика</span></div>
         <div class="ap-tabs">
           <div class="ap-tab on">Huawei Watch 3 / 4 · M-Кошелёк + Mir Pay</div>
-          <div class="ap-tab">Wear OS · Mir Pay для часов</div>
+          <div class="ap-tab">Wear OS 2 / 3 · Mir Pay для часов</div>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px">
-          <div class="ap-input" style="flex:1;margin:0">192.168.1.42:5555</div>
+        <div class="ap-row">
+          <div class="ap-input">192.168.1.42:5555</div>
           <div class="ap-tab on" style="white-space:nowrap;display:flex;align-items:center">🔍 Найти</div>
         </div>
         <div class="ap-btn">Установить и настроить</div>
@@ -768,12 +773,12 @@
         <div class="step-num">5 · Настройки M-Кошелька</div>
         <div class="mini-watch">
           <div class="mw-title">M-Кошелёк → ⚙</div>
-          <div class="mw-row hl"><span>Карта (13 дизайнов)</span></div>
+          <div class="mw-row hl"><span>Карта (14 дизайнов)</span></div>
           <div class="mw-row"><span>Таймер · Яркость · Вибро</span></div>
           <div class="mw-row"><span>Авто-сброс DPI</span></div>
         </div>
         <h3>Настройте под себя</h3>
-        <p>В настройках (<strong>⚙</strong>) M-Кошелька можно выбрать любой из <strong>13 дизайнов банковских карт</strong>, время таймера оплаты (15–60 с), яркость, вибрацию, рабочий DPI кнопки <strong>MIR</strong> и авто-сброс DPI.</p>
+        <p>В настройках (<strong>⚙</strong>) M-Кошелька можно выбрать любой из <strong>14 дизайнов банковских карт</strong>, время таймера оплаты (15–60 с), яркость, вибрацию, рабочий DPI кнопки <strong>MIR</strong> и авто-сброс DPI.</p>
       </div>
 
       <!-- 6 -->
@@ -923,27 +928,37 @@ function fallbackCopy(text, done) {
   document.body.removeChild(ta);
 }
 
-// Interactive "Will it work on my watch?" checker
+// Interactive "Will it work on my watch?" checker (pure DOM API, no innerHTML)
 let curWatch = 'hw34';
 let curPhone = 'android';
+const IS_DESKTOP_UA = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 
 function selectWatch(id) {
   curWatch = id;
-  document.querySelectorAll('.chk-pill').forEach(b => b.classList.toggle('active', b.dataset.watch === id));
+  document.querySelectorAll('.chk-pill').forEach(b => {
+    const on = b.dataset.watch === id;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   renderChecker();
 }
 
 function selectPhone(ph) {
   curPhone = ph;
-  document.getElementById('ph-android').classList.toggle('active', ph === 'android');
-  document.getElementById('ph-iphone').classList.toggle('active', ph === 'iphone');
+  const a = document.getElementById('ph-android');
+  const i = document.getElementById('ph-iphone');
+  a.classList.toggle('active', ph === 'android');
+  a.setAttribute('aria-selected', ph === 'android' ? 'true' : 'false');
+  i.classList.toggle('active', ph === 'iphone');
+  i.setAttribute('aria-selected', ph === 'iphone' ? 'true' : 'false');
   renderChecker();
 }
 
 function jumpToInstall(guideType) {
   setGuide(guideType);
-  if (curPhone === 'iphone') showTab('iphone');
-  else showTab('android');
+  if (!IS_DESKTOP_UA) {
+    showTab(curPhone === 'iphone' ? 'iphone' : 'android');
+  }
   const el = document.getElementById('prep');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -951,7 +966,8 @@ function jumpToInstall(guideType) {
 function renderChecker() {
   const isIos = curPhone === 'iphone';
   const box = document.getElementById('chkRes');
-  let st = 'st-ok', tagCls = 'ok', tagTxt = '', title = '', desc = '', models = '', actions = '';
+  let st = 'st-ok', tagCls = 'ok', tagTxt = '', title = '', desc = '', modelsLbl = '', modelsTxt = '';
+  const actions = [];
 
   if (curWatch === 'hw34') {
     tagTxt = isIos ? '✓ Отлично работает даже с iPhone!' : '✓ Поддерживается полностью';
@@ -959,24 +975,27 @@ function renderChecker() {
     desc = isIos
       ? 'Наш установщик ставит на часы официальный Mir Pay и M-Кошелёк прямо с вашего iPhone (через бесплатный a-Shell) или с ПК. После настройки часы платят полностью автономно — даже без телефона рядом.'
       : 'Наш единый установщик за 2 минуты поставит официальный Mir Pay и M-Кошелёк с вашего Android-смартфона или ПК без Bugjaeger и ручных команд.';
-    models = '<strong>Подходят:</strong> Huawei Watch 3, 3 Pro, 3 Pro New, 4, 4 Pro, 4 Pro Space Edition (HarmonyOS 2–4), китайские Oppo Watch (ColorOS Watch) и другие Android-часы с NFC.';
-    actions = '<button class="btn primary" onclick="jumpToInstall(\'hw\')">Перейти к установке ↓</button>';
+    modelsLbl = 'Подходят: ';
+    modelsTxt = 'Huawei Watch 3, 3 Pro, 3 Pro New, 4, 4 Pro, 4 Pro Space Edition (HarmonyOS 2–4), китайские Oppo Watch (ColorOS Watch) и другие Android-часы с NFC.';
+    actions.push({ type: 'btn', cls: 'primary', text: 'Перейти к установке ↓', onClick: () => jumpToInstall('hw') });
   } else if (curWatch === 'wear23') {
     tagTxt = '✓ Подходит наш единый установщик';
     title = 'Установщик поставит официальный Mir Pay для часов';
     desc = isIos
       ? 'Единый установщик работает и с iPhone (через a-Shell) или с ПК: поставит официальный Mir Pay для Wear OS и применит фикс расхода батареи. Учтите только, что часы на Wear OS 3 обычно требуют Android для первичного сопряжения, а Wear OS 2 работают с iPhone.'
       : 'Выберите режим «Wear OS» внутри нашего установщика — он сам скачает официальный Mir Pay для часов с сервера НСПК, установит по Wi-Fi и применит фикс расхода батареи в фоне.';
-    models = '<strong>Популярные модели:</strong> TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Samsung Galaxy Watch 4 / 5 (если ещё на Wear OS 3.5), Pixel Watch 1 (до обновления на Wear OS 4).';
-    actions = '<button class="btn primary" onclick="jumpToInstall(\'wear\')">Перейти к установке ↓</button>';
+    modelsLbl = 'Популярные модели: ';
+    modelsTxt = 'TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Samsung Galaxy Watch 4 / 5 (если ещё на Wear OS 3.5), Pixel Watch 1 (до обновления на Wear OS 4).';
+    actions.push({ type: 'btn', cls: 'primary', text: 'Перейти к установке ↓', onClick: () => jumpToInstall('wear') });
   } else if (curWatch === 'wear45') {
     st = 'st-blue'; tagCls = 'blue';
     tagTxt = 'ℹ Проще поставить через WearPlay';
     title = 'Для Wear OS 4 / 5 лучше использовать WearPlay';
-    desc = 'На Wear OS 4 и 5 беспроводная отладка требует одноразовый код сопряжения, поэтому наш установщик сюда не нацелен. Проще и быстрее поставить официальный Mir Pay для часов через приложение <strong>WearPlay</strong> из RuStore (или по инструкции в ветке 4PDA).';
-    models = '<strong>Популярные модели:</strong> Samsung Galaxy Watch 4 / 5 / 6 / 7 / 8 / Ultra / FE, Google Pixel Watch 1–3, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5.';
-    actions = '<a class="btn primary" href="https://www.rustore.ru/catalog/search?query=WearPlay" target="_blank" rel="noopener">Открыть WearPlay (RuStore) ↗</a>'
-            + '<a class="btn secondary" href="https://4pda.to/forum/index.php?act=search&amp;query=Mir+Pay+Watch+Wear+OS" target="_blank" rel="noopener">Инструкция на 4PDA ↗</a>';
+    desc = 'На Wear OS 4 и 5 беспроводная отладка требует одноразовый код сопряжения, поэтому наш установщик сюда не нацелен. Проще и быстрее поставить официальный Mir Pay для часов через приложение WearPlay из RuStore (или по инструкции в ветке 4PDA).';
+    modelsLbl = 'Популярные модели: ';
+    modelsTxt = 'Samsung Galaxy Watch 4 / 5 / 6 / 7 / 8 / Ultra / FE, Google Pixel Watch 1–3, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5.';
+    actions.push({ type: 'link', cls: 'primary', text: 'Открыть WearPlay (RuStore) ↗', href: 'https://www.rustore.ru/catalog/search?query=WearPlay' });
+    actions.push({ type: 'link', cls: 'secondary', text: 'Инструкция на 4PDA ↗', href: 'https://4pda.to/forum/index.php?act=search&query=Mir+Pay+Watch+Wear+OS' });
   } else if (curWatch === 'hw5') {
     st = 'st-blue'; tagCls = 'ok';
     tagTxt = '✓ Работает официально из AppGallery';
@@ -984,40 +1003,81 @@ function renderChecker() {
     desc = isIos
       ? 'На Huawei Watch 5 и Ultimate 2 (HarmonyOS 5+) официальный Mir Pay уже доступен в магазине AppGallery прямо на часах. Единственный нюанс с iPhone — для первичной привязки карт может понадобиться Android с Huawei Health.'
       : 'На Huawei Watch 5 и Ultimate 2 (HarmonyOS 5+) официальный Mir Pay уже доступен напрямую в AppGallery на часах и через Huawei Health — сторонние установщики не требуются.';
-    models = '<strong>Модели:</strong> Huawei Watch 5, Huawei Watch Ultimate 2 (HarmonyOS 5.0.3+).';
-    actions = '<a class="btn secondary" href="https://vamprivet.ru/mirpay/" target="_blank" rel="noopener">Официальный сайт Mir Pay ↗</a>';
+    modelsLbl = 'Модели: ';
+    modelsTxt = 'Huawei Watch 5, Huawei Watch Ultimate 2 (HarmonyOS 5.0.3+).';
+    actions.push({ type: 'link', cls: 'secondary', text: 'Официальный сайт Mir Pay ↗', href: 'https://vamprivet.ru/mirpay/' });
   } else if (curWatch === 'hwgt') {
     st = 'st-warn'; tagCls = 'warn';
     tagTxt = '⚠ HarmonyOS Lite — APK не ставятся';
     title = isIos ? 'С iPhone напрямую нельзя, но есть обходные варианты' : 'Наш установщик не подойдёт — проверяйте AppGallery и FlipUp';
     desc = isIos
-      ? 'Серии GT и Fit работают на облегчённой системе LiteOS — наш установщик туда не подходит. На моделях с аппаратным NFC владельцы iPhone на 4PDA временно привязывают часы к любому Android, ставят <strong>FlipUp</strong> (карты Сбера) или официальный клиент (HarmonyOS 5.0.3+), а затем переподключают часы обратно к iPhone. Альтернатива для любого банка — NFC-стикер в ремешке.'
-      : 'Серии GT и Fit работают на облегчённой системе LiteOS (без Android и APK). Если в вашей модели есть аппаратный NFC и прошивка HarmonyOS 5.0.3+, проверьте официальный <strong>Mir Pay</strong> в AppGallery / Huawei Health или приложение <strong>FlipUp</strong> (для карт Сбера).';
-    models = '<strong>Модели:</strong> Huawei Watch GT 4 / GT 5 / GT 5 Pro / GT 6, Watch Fit 3 / Fit 4 / Fit 4 Pro (только версии с NFC!). На GT 1–3 и Fit без NFC оплата через часы невозможна.';
-    actions = '<a class="btn secondary" href="https://4pda.to/forum/index.php?act=search&amp;query=FlipUp+Huawei+Watch" target="_blank" rel="noopener">Опыт пользователей на 4PDA ↗</a>';
+      ? 'Серии GT и Fit работают на облегчённой системе LiteOS — наш установщик туда не подходит. На моделях с аппаратным NFC владельцы iPhone на 4PDA временно привязывают часы к любому Android, ставят FlipUp (карты Сбера) или официальный клиент (HarmonyOS 5.0.3+), а затем переподключают часы обратно к iPhone. Альтернатива для любого банка — NFC-стикер в ремешке.'
+      : 'Серии GT и Fit работают на облегчённой системе LiteOS (без Android и APK). Если в вашей модели есть аппаратный NFC и прошивка HarmonyOS 5.0.3+, проверьте официальный Mir Pay в AppGallery / Huawei Health или приложение FlipUp (для карт Сбера).';
+    modelsLbl = 'Модели: ';
+    modelsTxt = 'Huawei Watch GT 4 / GT 5 / GT 5 Pro / GT 6, Watch Fit 3 / Fit 4 / Fit 4 Pro (только версии с NFC!). На GT 1–3 и Fit без NFC оплата через часы невозможна.';
+    actions.push({ type: 'link', cls: 'secondary', text: 'Опыт пользователей на 4PDA ↗', href: 'https://4pda.to/forum/index.php?act=search&query=FlipUp+Huawei+Watch' });
   } else if (curWatch === 'apple') {
     st = 'st-warn'; tagCls = 'warn';
     tagTxt = '⚠ NFC заблокирован Apple, но есть 2 рабочих пути';
     title = 'Оплата на Apple Watch в России: «Вжух» или NFC-ремешок';
-    desc = 'Встроенный NFC на Apple Watch закрыт Apple для российских карт, поэтому поставить Mir Pay сюда нельзя. Рабочих вариантов два: <strong>1) для карт Сбера</strong> — технология <strong>«Вжух»</strong> (оплата по Bluetooth на новых терминалах Сбера, работает автономно без iPhone на watchOS 10+; следите за актуальным названием приложения Сбера в App Store); <strong>2) для любого другого банка</strong> (Т-Банк, Альфа, ВТБ и др.) — платёжный NFC-стикер банка в специальном ремешке для Apple Watch (работает на 100% терминалов).';
-    models = '<strong>Для «Вжух» (BLE):</strong> Apple Watch Series 4 и новее, SE, Ultra с watchOS 10+. <strong>Для NFC-ремешка:</strong> любые Apple Watch.';
-    actions = '';
+    desc = 'Встроенный NFC на Apple Watch закрыт Apple для российских карт, поэтому поставить Mir Pay сюда нельзя. Рабочих вариантов два: 1) для карт Сбера — технология «Вжух» (оплата по Bluetooth на новых терминалах Сбера, работает автономно без iPhone на watchOS 10+; следите за актуальным названием приложения Сбера в App Store); 2) для любого другого банка (Т-Банк, Альфа, ВТБ и др.) — платёжный NFC-стикер банка в специальном ремешке для Apple Watch (работает на 100% терминалов).';
+    modelsLbl = 'Модели: ';
+    modelsTxt = 'Для «Вжух» (BLE): Apple Watch Series 4 и новее, SE, Ultra с watchOS 10+. Для NFC-ремешка: любые Apple Watch.';
   } else {
     st = 'st-no'; tagCls = 'no';
     tagTxt = '✕ Mir Pay не поддерживается';
     title = 'Закрытая система — приложения оплаты не установить';
     desc = 'На эти часы и фитнес-браслеты нельзя установить Android-приложения и Mir Pay, так как они работают на закрытых операционных системах без поддержки HCE. Единственный универсальный способ платить запястьем — платёжный NFC-стикер вашего банка на/в ремешке.';
-    models = '<strong>Примеры:</strong> Garmin, Amazfit (Zepp OS), Samsung Galaxy Watch 3 и старше (Tizen), Huawei Watch GT 1–3, Xiaomi Mi Band, Honor Watch.';
-    actions = '';
+    modelsLbl = 'Примеры: ';
+    modelsTxt = 'Garmin, Amazfit (Zepp OS), Samsung Galaxy Watch 3 и старше (Tizen), Huawei Watch GT 1–3, Xiaomi Mi Band, Honor Watch.';
   }
 
   box.className = 'chk-res ' + st;
-  box.innerHTML =
-    '<span class="tag ' + tagCls + '">' + tagTxt + '</span>' +
-    '<h3>' + title + '</h3>' +
-    '<p>' + desc + '</p>' +
-    '<div class="chk-models">' + models + '</div>' +
-    (actions ? '<div class="chk-actions">' + actions + '</div>' : '');
+  box.textContent = '';
+
+  const tagEl = document.createElement('span');
+  tagEl.className = 'tag ' + tagCls;
+  tagEl.textContent = tagTxt;
+  box.appendChild(tagEl);
+
+  const h3 = document.createElement('h3');
+  h3.textContent = title;
+  box.appendChild(h3);
+
+  const p = document.createElement('p');
+  p.textContent = desc;
+  box.appendChild(p);
+
+  const mDiv = document.createElement('div');
+  mDiv.className = 'chk-models';
+  const mStrong = document.createElement('strong');
+  mStrong.textContent = modelsLbl;
+  mDiv.appendChild(mStrong);
+  mDiv.appendChild(document.createTextNode(modelsTxt));
+  box.appendChild(mDiv);
+
+  if (actions.length) {
+    const aDiv = document.createElement('div');
+    aDiv.className = 'chk-actions';
+    actions.forEach(a => {
+      if (a.type === 'btn') {
+        const b = document.createElement('button');
+        b.className = 'btn ' + a.cls;
+        b.textContent = a.text;
+        b.onclick = a.onClick;
+        aDiv.appendChild(b);
+      } else {
+        const link = document.createElement('a');
+        link.className = 'btn ' + a.cls;
+        link.href = a.href;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = a.text;
+        aDiv.appendChild(link);
+      }
+    });
+    box.appendChild(aDiv);
+  }
 }
 
 // Auto-select installer tab & checker phone for current user device

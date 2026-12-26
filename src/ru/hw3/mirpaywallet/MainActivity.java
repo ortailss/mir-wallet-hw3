@@ -172,6 +172,10 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     @Override
     public void onOpenMirPayTap() {
         vibrateShort(25);
+        if (!MirPayHelper.isMirPayInstalled(this)) {
+            Toast.makeText(this, "Mir Pay не установлен — установите в настройках", Toast.LENGTH_LONG).show();
+            return;
+        }
         stopCountdown();
         int targetDpi = prefs.getMirLaunchDpi();
         DpiHelper.Result res = DpiHelper.setDpi(this, targetDpi);

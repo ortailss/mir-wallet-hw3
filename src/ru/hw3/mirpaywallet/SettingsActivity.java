@@ -16,7 +16,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends Activity implements UpdateHelper.ProgressListener {
     private Prefs prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView statusLabel;
@@ -30,9 +30,6 @@ public final class SettingsActivity extends Activity {
     private TextView brightBtn;
     private TextView mirUpdateBtn;
     private TextView selfUpdateBtn;
-
-    private boolean checkingMir = false;
-    private boolean checkingSelf = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -148,11 +145,29 @@ public final class SettingsActivity extends Activity {
         root.addView(selfUpdateBtn);
 
         // 10. Back button
-        root.addView(makePillButton("Назад к оплате", 0xFF22262E, 0xFFCCCCCC, v -> finish()));
+        root.addView(makePillButton("Назад к оплате", 0xFF22262E, 0xFFCCCCCC, v -> {
+            if (UpdateHelper.isBusy()) {
+                Toast.makeText(this, "Дождитесь завершения загрузки...", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            finish();
+        }));
 
         scroll.addView(root);
         setContentView(scroll);
         refreshLabels();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        UpdateHelper.setListener(this);
+    }
+
+    @Override
+    protected void onStop() {
+        UpdateHelper.clearListener(this);
+        super.onStop();
     }
 
     @Override
@@ -162,6 +177,10 @@ public final class SettingsActivity extends Activity {
     }
 
     private void launchMirPayWithDpi(int dpi) {
+        if (!MirPayHelper.isMirPayInstalled(this)) {
+            Toast.makeText(this, "Mir Pay не установлен — нажмите «Установить Mir Pay» ниже", Toast.LENGTH_LONG).show();
+            return;
+        }
         DpiHelper.Result res = DpiHelper.setDpi(this, dpi);
         if (res.ok) {
             prefs.setDpiModified(true);
@@ -184,39 +203,26 @@ public final class SettingsActivity extends Activity {
     }
 
     private void onMirPayUpdateClick() {
-        if (checkingMir) return;
-        checkingMir = true;
-        UpdateHelper.installOrUpdateMirPay(this, new UpdateHelper.Callback() {
-            @Override
-            public void onProgress(String text) {
-                mirUpdateBtn.setText(text);
-            }
-
-            @Override
-            public void onDone(String message) {
-                checkingMir = false;
-                Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
-                refreshUpdateButtons();
-            }
-        });
+        UpdateHelper.installOrUpdateMirPay(this);
     }
 
     private void onSelfUpdateClick() {
-        if (checkingSelf) return;
-        checkingSelf = true;
-        UpdateHelper.checkAndInstallSelfUpdate(this, new UpdateHelper.Callback() {
-            @Override
-            public void onProgress(String text) {
-                selfUpdateBtn.setText(text);
-            }
+        UpdateHelper.checkAndInstallSelfUpdate(this);
+    }
 
-            @Override
-            public void onDone(String message) {
-                checkingSelf = false;
-                Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
-                refreshUpdateButtons();
-            }
-        });
+    @Override
+    public void onUpdateProgress(String kind, String text) {
+        if ("mir".equals(kind)) {
+            mirUpdateBtn.setText(text);
+        } else if ("self".equals(kind)) {
+            selfUpdateBtn.setText(text);
+        }
+    }
+
+    @Override
+    public void onUpdateDone(String kind, String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        refreshUpdateButtons();
     }
 
     private void applyDpi(int dpi) {
@@ -270,6 +276,7 @@ public final class SettingsActivity extends Activity {
         Prefs.CardTheme th = prefs.getTheme();
         int idx = prefs.getThemeIndex() + 1;
         themeBtn.setText("Карта (" + idx + "/" + Prefs.THEMES.length + "): " + th.title);
+        themeBtn.setTextColor(th.darkText ? 0xFF141518 : Color.WHITE);
         styleButtonBg(themeBtn, th.colorEnd, th.accentColor);
 
         timerBtn.setText("Таймер: " + prefs.getTimerSeconds() + " сек");
@@ -280,13 +287,19 @@ public final class SettingsActivity extends Activity {
     }
 
     private void refreshUpdateButtons() {
-        if (!checkingMir) {
+        String active = UpdateHelper.getActiveKind();
+        String prog = UpdateHelper.getActiveProgress();
+        if ("mir".equals(active) && prog != null) {
+            mirUpdateBtn.setText(prog);
+        } else {
             String mirVer = UpdateHelper.getInstalledVersion(this, MirPayHelper.MIR_PAY_PKG);
             mirUpdateBtn.setText(mirVer != null ? ("Обновить Mir Pay (" + mirVer + ")") : "Установить Mir Pay");
         }
-        if (!checkingSelf) {
+        if ("self".equals(active) && prog != null) {
+            selfUpdateBtn.setText(prog);
+        } else {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "1.5.0") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "1.6.0") + ")");
         }
     }
 

@@ -6,15 +6,21 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -24,21 +30,34 @@ import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.Inflater;
 
 public final class UpdateHelper {
     public static final String GITHUB_REPO = "ortailss/mir-wallet-hw3";
-    private static final String GITHUB_LATEST_URL =
+    private static final String GITHUB_LATEST_REDIRECT =
+            "https://github.com/" + GITHUB_REPO + "/releases/latest";
+    private static final String GITHUB_LATEST_API =
             "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
     public static final String MIRPAY_OFFICIAL_APK_URL =
             "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk";
     private static final String SELF_APK_ASSET = "MirWalletHW3.apk";
 
+    // Pinned SHA-256 signing certificate fingerprints (lowercase hex)
+    private static final String PIN_MIRPAY_CERT_SHA256 =
+            "4ead9f31ba0a2e8d42143cae06b558788bd4d6299504f84885a550886fb3fed2";
+    private static final String PIN_WALLET_CERT_SHA256 =
+            "4b8b35adbd948a1ea6ac716cc48c142dbe19ab980cf6aaa69f3f9e46093c6aec";
+
     private static final long MAX_APK_BYTES = 200L * 1024L * 1024L;
     private static final int MAX_MANIFEST_INFLATE = 512 * 1024;
     private static final AtomicBoolean BUSY = new AtomicBoolean(false);
+
+    private static volatile String activeKind = null; // "mir" or "self"
+    private static volatile String activeProgress = null;
+    private static volatile ProgressListener activeListener = null;
 
     private static Handler mainHandler;
 
@@ -49,9 +68,9 @@ public final class UpdateHelper {
         return mainHandler;
     }
 
-    public interface Callback {
-        void onProgress(String text);
-        void onDone(String message);
+    public interface ProgressListener {
+        void onUpdateProgress(String kind, String text);
+        void onUpdateDone(String kind, String message);
     }
 
     public static final class RemoteApkInfo {
@@ -68,6 +87,29 @@ public final class UpdateHelper {
 
     public static boolean isBusy() {
         return BUSY.get();
+    }
+
+    public static String getActiveKind() {
+        return activeKind;
+    }
+
+    public static String getActiveProgress() {
+        return activeProgress;
+    }
+
+    public static void setListener(ProgressListener listener) {
+        activeListener = listener;
+        String k = activeKind;
+        String p = activeProgress;
+        if (listener != null && k != null && p != null) {
+            listener.onUpdateProgress(k, p);
+        }
+    }
+
+    public static void clearListener(ProgressListener listener) {
+        if (activeListener == listener) {
+            activeListener = null;
+        }
     }
 
     public static PackageInfo getPackageInfo(Context ctx, String pkg) {
@@ -92,16 +134,18 @@ public final class UpdateHelper {
         return pi.versionCode;
     }
 
-    public static void installOrUpdateMirPay(Context ctx, Callback cb) {
+    public static void installOrUpdateMirPay(Context ctx) {
         if (!BUSY.compareAndSet(false, true)) {
-            postDone(cb, "Загрузка уже выполняется...");
+            postDone("mir", "Загрузка уже выполняется...");
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
         final PackageInfo localPi = getPackageInfo(appCtx, MirPayHelper.MIR_PAY_PKG);
-        postProgress(cb, localPi == null ? "Поиск Mir Pay..." : "Проверка Mir Pay...");
+        activeKind = "mir";
+        postProgress("mir", localPi == null ? "Поиск Mir Pay..." : "Проверка Mir Pay...");
 
         new Thread(() -> {
+            PowerManager.WakeLock wl = acquireWakeLock(appCtx);
             try {
                 RemoteApkInfo remote = null;
                 try {
@@ -109,83 +153,142 @@ public final class UpdateHelper {
                 } catch (Throwable ignored) {
                 }
 
-                if (localPi != null) {
-                    if (remote == null || !MirPayHelper.MIR_PAY_PKG.equals(remote.packageName)) {
-                        postDone(cb, "Не удалось проверить версию Mir Pay");
-                        return;
-                    }
-                    long localCode = getInstalledVersionCode(localPi);
+                long localCode = getInstalledVersionCode(localPi);
+                if (localPi != null && remote != null && MirPayHelper.MIR_PAY_PKG.equals(remote.packageName)) {
                     if (remote.versionCode <= localCode) {
                         String v = localPi.versionName != null ? localPi.versionName : String.valueOf(localCode);
-                        postDone(cb, "Mir Pay актуален (" + v + ")");
+                        postDone("mir", "Mir Pay актуален (" + v + ")");
                         return;
                     }
-                    postProgress(cb, "Обновление " + remote.versionName + "...");
+                    postProgress("mir", "Обновление " + remote.versionName + "...");
                 } else {
                     String verLabel = (remote != null && remote.versionName != null) ? (" " + remote.versionName) : "";
-                    postProgress(cb, "Загрузка Mir Pay" + verLabel + "...");
+                    postProgress("mir", "Загрузка Mir Pay" + verLabel + "...");
                 }
 
-                downloadAndInstallApk(appCtx, MIRPAY_OFFICIAL_APK_URL, "Mir Pay", false, cb);
+                downloadVerifyAndInstall(
+                        appCtx,
+                        MIRPAY_OFFICIAL_APK_URL,
+                        "Mir Pay",
+                        "mir",
+                        MirPayHelper.MIR_PAY_PKG,
+                        PIN_MIRPAY_CERT_SHA256,
+                        localCode > 0 ? localCode : 1L,
+                        false);
             } catch (Throwable t) {
-                postDone(cb, "Ошибка Mir Pay: " + shortError(t));
+                postDone("mir", "Ошибка Mir Pay: " + shortError(t));
             } finally {
+                releaseWakeLock(wl);
+                activeKind = null;
+                activeProgress = null;
                 BUSY.set(false);
             }
         }).start();
     }
 
-    public static void checkAndInstallSelfUpdate(Context ctx, Callback cb) {
+    public static void checkAndInstallSelfUpdate(Context ctx) {
         if (!BUSY.compareAndSet(false, true)) {
-            postDone(cb, "Загрузка уже выполняется...");
+            postDone("self", "Загрузка уже выполняется...");
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
-        final String current = getInstalledVersion(appCtx, appCtx.getPackageName());
-        postProgress(cb, "Проверка GitHub...");
+        final PackageInfo localPi = getPackageInfo(appCtx, appCtx.getPackageName());
+        final String current = (localPi != null && localPi.versionName != null) ? localPi.versionName : null;
+        final long localCode = getInstalledVersionCode(localPi);
+        activeKind = "self";
+        postProgress("self", "Проверка GitHub...");
 
         new Thread(() -> {
+            PowerManager.WakeLock wl = acquireWakeLock(appCtx);
             try {
-                String jsonStr = httpGetString(GITHUB_LATEST_URL);
-                JSONObject release = new JSONObject(jsonStr);
-                String tag = release.optString("tag_name", "").trim();
-                String latest = (tag.startsWith("v") || tag.startsWith("V")) ? tag.substring(1) : tag;
-
-                String apkUrl = null;
-                JSONArray assets = release.optJSONArray("assets");
-                if (assets != null) {
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject a = assets.getJSONObject(i);
-                        if (SELF_APK_ASSET.equals(a.optString("name", ""))) {
-                            apkUrl = a.optString("browser_download_url", "");
-                            break;
-                        }
-                    }
-                }
+                String[] latestInfo = fetchLatestReleaseAsset();
+                String latest = latestInfo[0];
+                String apkUrl = latestInfo[1];
 
                 if (latest.isEmpty() || apkUrl == null || !isAllowedDownloadUrl(apkUrl)) {
-                    postDone(cb, "На GitHub не найден релиз " + SELF_APK_ASSET);
+                    postDone("self", "На GitHub не найден релиз " + SELF_APK_ASSET);
                     return;
                 }
 
                 if (current != null && compareVersions(latest, current) <= 0) {
-                    postDone(cb, "У вас последняя версия (" + current + ")");
+                    postDone("self", "У вас последняя версия (" + current + ")");
                     return;
                 }
 
-                postProgress(cb, "Загрузка v" + latest + "...");
-                downloadAndInstallApk(appCtx, apkUrl, "M-Кошелёк", true, cb);
+                postProgress("self", "Загрузка v" + latest + "...");
+                downloadVerifyAndInstall(
+                        appCtx,
+                        apkUrl,
+                        "M-Кошелёк",
+                        "self",
+                        appCtx.getPackageName(),
+                        PIN_WALLET_CERT_SHA256,
+                        localCode > 0 ? localCode : 1L,
+                        true);
             } catch (Throwable t) {
                 String msg = t.getMessage();
                 if (msg != null && msg.contains("404")) {
-                    postDone(cb, "Релиз на GitHub ещё не опубликован");
+                    postDone("self", "Релиз на GitHub ещё не опубликован");
                 } else {
-                    postDone(cb, "Ошибка обновления: " + shortError(t));
+                    postDone("self", "Ошибка обновления: " + shortError(t));
                 }
             } finally {
+                releaseWakeLock(wl);
+                activeKind = null;
+                activeProgress = null;
                 BUSY.set(false);
             }
         }).start();
+    }
+
+    /**
+     * Resolves latest tag via github.com/releases/latest redirect (no 60 req/hr API rate limit),
+     * falling back to api.github.com if needed. Returns [versionWithoutV, downloadUrl].
+     */
+    private static String[] fetchLatestReleaseAsset() throws Exception {
+        try {
+            URL u = new URL(GITHUB_LATEST_REDIRECT);
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "MirWalletHW3/1.6.0 (Android 10)");
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            c.disconnect();
+            if ((code == 301 || code == 302 || code == 307 || code == 308) && loc != null) {
+                int idx = loc.lastIndexOf("/releases/tag/");
+                if (idx >= 0) {
+                    String tag = loc.substring(idx + "/releases/tag/".length()).trim();
+                    int q = tag.indexOf('?');
+                    if (q >= 0) tag = tag.substring(0, q);
+                    if (!tag.isEmpty() && tag.matches("[A-Za-z0-9._-]+")) {
+                        String ver = (tag.startsWith("v") || tag.startsWith("V")) ? tag.substring(1) : tag;
+                        String dl = "https://github.com/" + GITHUB_REPO + "/releases/download/" + tag + "/" + SELF_APK_ASSET;
+                        return new String[]{ver, dl};
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // Fallback to GitHub REST API
+        String jsonStr = httpGetString(GITHUB_LATEST_API);
+        JSONObject release = new JSONObject(jsonStr);
+        String tag = release.optString("tag_name", "").trim();
+        String latest = (tag.startsWith("v") || tag.startsWith("V")) ? tag.substring(1) : tag;
+        String apkUrl = null;
+        JSONArray assets = release.optJSONArray("assets");
+        if (assets != null) {
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                if (SELF_APK_ASSET.equals(a.optString("name", ""))) {
+                    apkUrl = a.optString("browser_download_url", "");
+                    break;
+                }
+            }
+        }
+        return new String[]{latest, apkUrl};
     }
 
     private static boolean hasSystemInstallUi(Context ctx) {
@@ -196,52 +299,74 @@ public final class UpdateHelper {
         return ctx.getPackageManager().resolveActivity(i2, 0) != null;
     }
 
-    private static void downloadAndInstallApk(Context ctx, String apkUrl, String label, boolean isSelf, Callback cb) throws Exception {
+    private static void downloadVerifyAndInstall(
+            Context ctx,
+            String apkUrl,
+            String label,
+            String kind,
+            String expectedPkg,
+            String expectedCertSha256,
+            long minVersionCode,
+            boolean isSelf) throws Exception {
+
         boolean useLocalAdb = LocalAdbClient.isLocalAdbAvailable();
         if (!useLocalAdb && !hasSystemInstallUi(ctx)) {
-            postDone(cb, "Включите «Отладка по Wi-Fi» в «Для разработчиков» и нажмите снова");
+            postDone(kind, "Включите «Отладку по Wi-Fi» в «Для разработчиков» и нажмите снова");
             return;
         }
 
-        if (useLocalAdb) {
-            installViaLocalAdb(ctx, apkUrl, label, isSelf, cb);
-            return;
-        }
+        File localApk = new File(ctx.getCacheDir(), isSelf ? "mwallet_upd.apk" : "mirpay_upd.apk");
+        try {
+            // 1. Download APK to app cache with magic + size validation
+            downloadToFile(apkUrl, localApk, label, kind);
 
+            // 2. Cryptographically verify packageName, signing certificate SHA-256, and anti-downgrade
+            postProgress(kind, "Проверка подписи " + label + "...");
+            verifyApkPackageAndCert(ctx, localApk, expectedPkg, expectedCertSha256, minVersionCode);
+
+            // 3. Install via local ADB or system PackageInstaller
+            if (useLocalAdb) {
+                installFileViaLocalAdb(ctx, localApk, label, kind, isSelf);
+            } else {
+                installFileViaPackageInstaller(ctx, localApk, label, kind);
+            }
+        } finally {
+            try {
+                //noinspection ResultOfMethodCallIgnored
+                localApk.delete();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static void downloadToFile(String apkUrl, File dest, String label, String kind) throws Exception {
         HttpURLConnection conn = openConnection(apkUrl, null);
         int code = conn.getResponseCode();
         if (code != 200) {
             conn.disconnect();
             throw new IllegalStateException("HTTP " + code);
         }
-
         long total = conn.getContentLengthLong();
         if (total > MAX_APK_BYTES) {
             conn.disconnect();
             throw new IllegalStateException("Слишком большой файл");
         }
-        PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params =
-                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        if (total > 0) {
-            params.setSize(total);
-        }
-
-        int sessionId = installer.createSession(params);
-        PackageInstaller.Session session = installer.openSession(sessionId);
         try (InputStream in = conn.getInputStream();
-             OutputStream out = session.openWrite("update.apk", 0, total > 0 ? total : -1)) {
+             FileOutputStream out = new FileOutputStream(dest)) {
             byte[] buf = new byte[32768];
+            byte[] magic = new byte[4];
+            int magicRead = 0;
             long readTotal = 0;
             long lastReport = 0;
-            boolean checkedMagic = false;
             int n;
             while ((n = in.read(buf)) > 0) {
-                if (!checkedMagic) {
-                    if (n < 4 || buf[0] != 0x50 || buf[1] != 0x4b || buf[2] != 0x03 || buf[3] != 0x04) {
+                if (magicRead < 4) {
+                    int take = Math.min(4 - magicRead, n);
+                    System.arraycopy(buf, 0, magic, magicRead, take);
+                    magicRead += take;
+                    if (magicRead == 4 && (magic[0] != 0x50 || magic[1] != 0x4b || magic[2] != 0x03 || magic[3] != 0x04)) {
                         throw new IOException("Загруженный файл не является APK");
                     }
-                    checkedMagic = true;
                 }
                 readTotal += n;
                 if (readTotal > MAX_APK_BYTES) {
@@ -250,8 +375,84 @@ public final class UpdateHelper {
                 out.write(buf, 0, n);
                 if (readTotal - lastReport >= 512 * 1024 || (total > 0 && readTotal == total)) {
                     lastReport = readTotal;
-                    postProgress(cb, formatProgress(label, readTotal, total));
+                    postProgress(kind, formatProgress(label, readTotal, total));
                 }
+            }
+            if (magicRead < 4) {
+                throw new IOException("Пустой ответ от сервера");
+            }
+            if (total > 0 && readTotal != total) {
+                throw new IOException("Загрузка оборвалась (" + readTotal + " из " + total + " байт)");
+            }
+            out.getFD().sync();
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void verifyApkPackageAndCert(
+            Context ctx,
+            File apkFile,
+            String expectedPkg,
+            String expectedCertSha256,
+            long minVersionCode) throws Exception {
+        PackageManager pm = ctx.getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES
+                : PackageManager.GET_SIGNATURES;
+        PackageInfo pi = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
+        if (pi == null) {
+            throw new SecurityException("Не удалось проверить APK (повреждён или неверная подпись)");
+        }
+        if (!expectedPkg.equals(pi.packageName)) {
+            throw new SecurityException("Неверный пакет APK: " + pi.packageName);
+        }
+        long verCode = getInstalledVersionCode(pi);
+        if (verCode < minVersionCode) {
+            throw new SecurityException("Попытка отката версии APK (" + verCode + " < " + minVersionCode + ")");
+        }
+
+        Signature[] sigs = null;
+        if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
+            SigningInfo si = pi.signingInfo;
+            sigs = si.hasMultipleSigners() ? si.getApkContentsSigners() : si.getSigningCertificateHistory();
+        } else {
+            sigs = pi.signatures;
+        }
+        if (sigs == null || sigs.length == 0) {
+            throw new SecurityException("APK не содержит цифровой подписи");
+        }
+
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        boolean matched = false;
+        for (Signature s : sigs) {
+            byte[] digest = md.digest(s.toByteArray());
+            if (expectedCertSha256.equalsIgnoreCase(toHex(digest))) {
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
+        }
+    }
+
+    private static void installFileViaPackageInstaller(Context ctx, File apkFile, String label, String kind) throws Exception {
+        long total = apkFile.length();
+        PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        if (total > 0) params.setSize(total);
+
+        int sessionId = installer.createSession(params);
+        PackageInstaller.Session session = installer.openSession(sessionId);
+        try (InputStream in = new FileInputStream(apkFile);
+             OutputStream out = session.openWrite("update.apk", 0, total > 0 ? total : -1)) {
+            byte[] buf = new byte[32768];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
             }
             session.fsync(out);
         } catch (Throwable t) {
@@ -259,10 +460,8 @@ public final class UpdateHelper {
                 session.abandon();
             } catch (Throwable ignored) {
             }
-            conn.disconnect();
             throw t;
         }
-        conn.disconnect();
 
         Intent receiverIntent = new Intent(ctx, InstallResultReceiver.class);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -273,34 +472,32 @@ public final class UpdateHelper {
         session.commit(pi.getIntentSender());
         session.close();
 
-        postDone(cb, "Подтвердите установку " + label);
+        postDone(kind, "Подтвердите установку " + label);
     }
 
-    private static void installViaLocalAdb(Context ctx, String apkUrl, String label, boolean isSelf, Callback cb) throws Exception {
-        postProgress(cb, "Подключение к ADB часов...");
-        try (LocalAdbClient adb = LocalAdbClient.connectLocal(ctx, text -> postProgress(cb, text))) {
-            HttpURLConnection conn = openConnection(apkUrl, null);
-            int code = conn.getResponseCode();
-            if (code != 200) {
-                conn.disconnect();
-                throw new IllegalStateException("HTTP " + code);
-            }
-            long total = conn.getContentLengthLong();
-            String remotePath = isSelf ? "/data/local/tmp/mwallet_upd.apk" : "/data/local/tmp/mirpay_upd.apk";
-            try (InputStream in = conn.getInputStream()) {
-                adb.pushStream(remotePath, in, total, MAX_APK_BYTES,
-                        (loaded, tot) -> postProgress(cb, formatProgress(label, loaded, tot)));
+    private static void installFileViaLocalAdb(Context ctx, File apkFile, String label, String kind, boolean isSelf) throws Exception {
+        postProgress(kind, "Подключение к ADB часов...");
+        String remotePath = isSelf ? "/data/local/tmp/mwallet_upd.apk" : "/data/local/tmp/mirpay_upd.apk";
+        try (LocalAdbClient adb = LocalAdbClient.connectLocal(ctx, text -> postProgress(kind, text))) {
+            boolean pushed = false;
+            try (InputStream in = new FileInputStream(apkFile)) {
+                adb.pushStream(remotePath, in, apkFile.length(), MAX_APK_BYTES,
+                        (loaded, tot) -> postProgress(kind, "Передача " + formatProgress(label, loaded, tot)));
+                pushed = true;
             } finally {
-                conn.disconnect();
+                if (!pushed) {
+                    try {
+                        adb.shell("rm -f '" + remotePath + "'");
+                    } catch (Throwable ignored) {
+                    }
+                }
             }
 
-            postProgress(cb, "Установка " + label + "...");
+            postProgress(kind, "Установка " + label + "...");
             if (isSelf) {
-                // Ignore HUP/PIPE/TERM BEFORE pm starts so:
-                // 1) if pm install fails, our app stays alive and shows the exact error;
-                // 2) when pm install succeeds and Android stops the old process, sh & pm
-                //    inherit SIG_IGN and cleanly finish cleanup + relaunch the new version.
+                // Atomic shell script with trap so packageinstaller is ALWAYS restored and tmp APK removed
                 String cmd = "trap '' HUP PIPE TERM; "
+                        + "trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT; "
                         + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
                         + "case \"$OUT\" in *Success*) ;; *) "
                         + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
@@ -314,34 +511,56 @@ public final class UpdateHelper {
                 try {
                     out = adb.shell(cmd);
                 } catch (IOException e) {
-                    // Expected if Android stopped our old process right as pm install committed
-                    postDone(cb, "Обновление установлено! Перезапуск...");
-                    return;
+                    // If pm install replaced us, Android kills our process with SIGKILL.
+                    // Wait 1.5s: if we are STILL alive, the connection broke without updating.
+                    try {
+                        Thread.sleep(1500L);
+                    } catch (InterruptedException ignored) {
+                    }
+                    throw new IOException("Связь с ADB оборвалась до завершения установки: " + shortError(e));
                 }
                 if (out == null || !out.contains("Success")) {
                     throw new IllegalStateException((out == null || out.isEmpty())
                             ? "Не удалось установить обновление" : out);
                 }
-                postDone(cb, "Обновление установлено! После перезапуска выключите «Отладку по Wi-Fi».");
+                postDone(kind, "Обновление установлено! Перезапуск...");
             } else {
-                String out = adb.shell("pm install -r '" + remotePath + "'");
-                if (!out.contains("Success")) {
-                    try {
-                        adb.shell("pm disable-user --user 0 com.android.packageinstaller");
-                        out = adb.shell("pm install -r '" + remotePath + "'");
-                    } finally {
-                        try {
-                            adb.shell("pm enable com.android.packageinstaller");
-                        } catch (Throwable ignored) {
-                        }
-                    }
+                // Atomic shell command: guarantees packageinstaller is re-enabled even on Wi-Fi drop
+                String cmd = "trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; "
+                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                        + "case \"$OUT\" in *Success*) ;; *) "
+                        + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
+                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                        + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
+                        + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
+                        + "echo \"$OUT\"";
+                String out = adb.shell(cmd);
+                if (out == null || !out.contains("Success")) {
+                    throw new IllegalStateException((out == null || out.isEmpty()) ? "Ошибка установки" : out);
                 }
-                adb.shell("rm -f '" + remotePath + "'");
-                if (!out.contains("Success")) {
-                    throw new IllegalStateException(out);
-                }
-                postDone(cb, label + " обновлён! Не забудьте выключить «Отладку по Wi-Fi».");
+                postDone(kind, label + " обновлён! Не забудьте выключить «Отладку по Wi-Fi».");
             }
+        }
+    }
+
+    private static PowerManager.WakeLock acquireWakeLock(Context ctx) {
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mirwallet:update");
+                wl.setReferenceCounted(false);
+                wl.acquire(10L * 60L * 1000L);
+                return wl;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static void releaseWakeLock(PowerManager.WakeLock wl) {
+        try {
+            if (wl != null && wl.isHeld()) wl.release();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -375,28 +594,29 @@ public final class UpdateHelper {
 
         ByteBuffer bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
         int pos = 0;
-        for (int tries = 0; tries < 8 && pos + 30 <= data.length; tries++) {
+        for (int tries = 0; tries < 8 && pos >= 0 && (long) pos + 30L <= data.length; tries++) {
             int sig = bb.getInt(pos);
             if (sig != 0x04034b50) break;
             int comp = bb.getShort(pos + 8) & 0xffff;
-            int csz = bb.getInt(pos + 18);
+            long cszL = bb.getInt(pos + 18) & 0xffffffffL;
             int nlen = bb.getShort(pos + 26) & 0xffff;
             int elen = bb.getShort(pos + 28) & 0xffff;
-            int nameStart = pos + 30;
-            int dataStart = nameStart + nlen + elen;
+            long nameStart = (long) pos + 30L;
+            long dataStart = nameStart + nlen + elen;
             if (nameStart + nlen > data.length) break;
-            String name = new String(data, nameStart, nlen, StandardCharsets.UTF_8);
+            String name = new String(data, (int) nameStart, nlen, StandardCharsets.UTF_8);
             if ("AndroidManifest.xml".equals(name)) {
-                if (csz <= 0 || dataStart + csz > data.length) {
+                if (cszL <= 0 || cszL > MAX_MANIFEST_INFLATE || dataStart + cszL > data.length) {
                     return null;
                 }
+                int csz = (int) cszL;
                 byte[] manifestBytes = (comp == 8)
-                        ? inflateRaw(data, dataStart, csz)
-                        : slice(data, dataStart, csz);
+                        ? inflateRaw(data, (int) dataStart, csz)
+                        : slice(data, (int) dataStart, csz);
                 return parseManifestHeader(manifestBytes);
             }
-            if (csz <= 0) break;
-            pos = dataStart + csz;
+            if (cszL <= 0 || dataStart + cszL > data.length) break;
+            pos = (int) (dataStart + cszL);
         }
         return null;
     }
@@ -411,7 +631,7 @@ public final class UpdateHelper {
         Inflater inflater = new Inflater(true);
         try {
             inflater.setInput(src, off, len);
-            ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.min(MAX_MANIFEST_INFLATE, len * 4));
+            ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.min(MAX_MANIFEST_INFLATE, Math.max(256, len * 4)));
             byte[] buf = new byte[8192];
             while (!inflater.finished()) {
                 int count = inflater.inflate(buf);
@@ -434,27 +654,29 @@ public final class UpdateHelper {
         if (buf == null || buf.length < 8) return null;
         ByteBuffer bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN);
         int hdrSize = bb.getShort(2) & 0xffff;
-        int pos = hdrSize;
+        long posL = hdrSize;
         String[] strings = null;
 
-        while (pos >= 0 && pos + 8 <= buf.length) {
+        while (posL >= 0 && posL + 8L <= buf.length) {
+            int pos = (int) posL;
             int ctype = bb.getShort(pos) & 0xffff;
             int chdr = bb.getShort(pos + 2) & 0xffff;
-            int csize = bb.getInt(pos + 4);
-            if (csize <= 8 || chdr < 8 || pos + csize > buf.length) break;
+            long csizeL = bb.getInt(pos + 4) & 0xffffffffL;
+            if (csizeL <= 8L || chdr < 8 || posL + csizeL > buf.length) break;
 
-            if (ctype == 0x0001 && pos + 24 <= buf.length) {
+            if (ctype == 0x0001 && posL + 24L <= buf.length) {
                 int scount = bb.getInt(pos + 8);
                 int flags = bb.getInt(pos + 16);
                 int soff = bb.getInt(pos + 20);
-                if (scount < 0 || scount > 20000 || pos + chdr + scount * 4L > buf.length) break;
+                if (scount < 0 || scount > 20000 || posL + chdr + scount * 4L > buf.length) break;
                 boolean utf8 = (flags & 0x100) != 0;
                 strings = new String[scount];
-                int sbase = pos + soff;
+                long sbase = posL + soff;
                 for (int i = 0; i < scount; i++) {
                     int off = bb.getInt(pos + chdr + i * 4);
-                    int p = sbase + off;
-                    if (p < 0 || p + 2 >= buf.length) continue;
+                    long pL = sbase + off;
+                    if (pL < 0 || pL + 2L >= buf.length) continue;
+                    int p = (int) pL;
                     if (utf8) {
                         int clen = buf[p++] & 0xff;
                         if ((clen & 0x80) != 0 && p < buf.length) p++;
@@ -463,7 +685,7 @@ public final class UpdateHelper {
                         if ((blen & 0x80) != 0 && p < buf.length) {
                             blen = ((blen & 0x7f) << 8) | (buf[p++] & 0xff);
                         }
-                        if (blen >= 0 && p + blen <= buf.length) {
+                        if (blen >= 0 && (long) p + blen <= buf.length) {
                             strings[i] = new String(buf, p, blen, StandardCharsets.UTF_8);
                         }
                     } else {
@@ -473,13 +695,15 @@ public final class UpdateHelper {
                             clen = ((clen & 0x7fff) << 16) | (bb.getShort(p) & 0xffff);
                             p += 2;
                         }
-                        int blen = clen * 2;
-                        if (blen >= 0 && p + blen <= buf.length) {
-                            strings[i] = new String(buf, p, blen, StandardCharsets.UTF_16LE);
+                        if (clen >= 0 && clen <= MAX_MANIFEST_INFLATE / 2) {
+                            int blen = clen * 2;
+                            if ((long) p + blen <= buf.length) {
+                                strings[i] = new String(buf, p, blen, StandardCharsets.UTF_16LE);
+                            }
                         }
                     }
                 }
-            } else if (ctype == 0x0102 && strings != null && pos + 32 <= buf.length) {
+            } else if (ctype == 0x0102 && strings != null && posL + 32L <= buf.length) {
                 int nameIdx = bb.getInt(pos + 20);
                 int attrStart = bb.getShort(pos + 24) & 0xffff;
                 int attrSize = bb.getShort(pos + 26) & 0xffff;
@@ -489,12 +713,13 @@ public final class UpdateHelper {
                     String pkg = null;
                     int verCode = -1;
                     String verName = null;
-                    int ap = pos + chdr + attrStart;
-                    for (int i = 0; i < attrCnt && ap + 20 <= buf.length; i++) {
+                    long apL = posL + chdr + attrStart;
+                    for (int i = 0; i < attrCnt && apL + 20L <= buf.length; i++) {
+                        int ap = (int) apL;
                         int anameIdx = bb.getInt(ap + 4);
                         int atype = buf[ap + 15] & 0xff;
                         int adata = bb.getInt(ap + 16);
-                        ap += attrSize;
+                        apL += attrSize;
                         if (anameIdx < 0 || anameIdx >= strings.length) continue;
                         String k = strings[anameIdx];
                         if ("package".equals(k) && atype == 0x03 && adata >= 0 && adata < strings.length) {
@@ -508,7 +733,7 @@ public final class UpdateHelper {
                     return new RemoteApkInfo(pkg, verCode, verName != null ? verName : String.valueOf(verCode));
                 }
             }
-            pos += csize;
+            posL += csizeL;
         }
         return null;
     }
@@ -533,14 +758,30 @@ public final class UpdateHelper {
         }
     }
 
+    private static String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format(Locale.US, "%02x", b & 0xff));
+        }
+        return sb.toString();
+    }
+
     private static boolean isAllowedDownloadUrl(String urlStr) {
         try {
             URL u = new URL(urlStr);
             if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            if (u.getUserInfo() != null) return false;
+            int port = u.getPort();
+            if (port != -1 && port != 443) return false;
             String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.US) : "";
-            return host.equals("api.github.com")
-                    || host.equals("github.com")
-                    || host.equals("objects.githubusercontent.com")
+            String path = u.getPath() != null ? u.getPath() : "";
+            if (host.equals("github.com")) {
+                return path.startsWith("/" + GITHUB_REPO + "/releases/");
+            }
+            if (host.equals("api.github.com")) {
+                return path.startsWith("/repos/" + GITHUB_REPO + "/");
+            }
+            return host.equals("objects.githubusercontent.com")
                     || host.equals("release-assets.githubusercontent.com")
                     || host.equals("usi3nwfnm7.a.trbcdn.net");
         } catch (Throwable t) {
@@ -559,7 +800,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/1.5.2 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/1.6.0 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }
@@ -602,11 +843,18 @@ public final class UpdateHelper {
         return (msg != null && !msg.isEmpty()) ? msg : t.getClass().getSimpleName();
     }
 
-    private static void postProgress(Callback cb, String text) {
-        getMainHandler().post(() -> cb.onProgress(text));
+    private static void postProgress(String kind, String text) {
+        activeProgress = text;
+        getMainHandler().post(() -> {
+            ProgressListener l = activeListener;
+            if (l != null) l.onUpdateProgress(kind, text);
+        });
     }
 
-    private static void postDone(Callback cb, String msg) {
-        getMainHandler().post(() -> cb.onDone(msg));
+    private static void postDone(String kind, String msg) {
+        getMainHandler().post(() -> {
+            ProgressListener l = activeListener;
+            if (l != null) l.onUpdateDone(kind, msg);
+        });
     }
 }

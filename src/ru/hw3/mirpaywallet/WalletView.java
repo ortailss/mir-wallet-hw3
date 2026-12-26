@@ -168,7 +168,7 @@ public final class WalletView extends View {
         c.drawArc(arcRect, 0f, 360f, false, trackPaint);
 
         arcPaint.setStrokeWidth(ringStroke);
-        int ringColor = (secondsLeft <= 10) ? 0xFFFFB020 : theme.accentColor;
+        int ringColor = (secondsLeft <= 10) ? 0xFFFF5252 : theme.accentColor;
         arcPaint.setColor(ringColor);
         c.drawArc(arcRect, -90f, 360f * progress, false, arcPaint);
 
@@ -343,7 +343,7 @@ public final class WalletView extends View {
 
         // Countdown timer text (center)
         textPaint.setTextSize(size * 0.085f);
-        textPaint.setColor((secondsLeft <= 10) ? 0xFFFFB020 : Color.WHITE);
+        textPaint.setColor((secondsLeft <= 10) ? 0xFFFF5252 : Color.WHITE);
         Paint.FontMetrics tfm = textPaint.getFontMetrics();
         c.drawText(secondsLeft + "с", cx, bottomY - (tfm.ascent + tfm.descent) * 0.5f, textPaint);
 

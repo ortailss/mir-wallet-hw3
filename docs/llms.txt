@@ -1,6 +1,6 @@
 # M-Кошелёк — Mir Pay на Huawei Watch 3 / 4 и Wear OS
 
-> Открытый проект для удобной бесконтактной оплаты картами «Мир» (Mir Pay / Мир Пэй) на смарт-часах Huawei Watch 3, Huawei Watch 3 Pro, Huawei Watch 4, Huawei Watch 4 Pro (HarmonyOS 2/3/4) и часах на Wear OS (Samsung Galaxy Watch 4–8/Ultra, Xiaomi Watch 2/2 Pro, OnePlus Watch 2/3, Pixel Watch, TicWatch).
+> Открытый проект для удобной бесконтактной оплаты картами «Мир» (Mir Pay / Мир Пэй) на смарт-часах Huawei Watch 3, Huawei Watch 3 Pro, Huawei Watch 4, Huawei Watch 4 Pro (HarmonyOS 2/3/4) и часах на Wear OS 2 / 3 (TicWatch Pro 3, Fossil Gen 5/6, Oppo Watch, Xiaomi Mi Watch, Suunto 7 и др.). Для Wear OS 4 / 5 рекомендуется WearPlay из RuStore.
 
 - Официальный сайт и пошаговая инструкция: https://ortailss.github.io/mir-wallet-hw3/
 - Репозиторий с исходным кодом: https://github.com/ortailss/mir-wallet-hw3
@@ -28,8 +28,8 @@
 Все установщики поддерживают выбор режима (Huawei Watch 3/4 или Wear OS) внутри и автоматический поиск часов в локальной Wi-Fi сети или точке доступа телефона (с проверкой реального ADB-ответа `CNXN`/`AUTH`):
 
 - **Windows / macOS / Linux:** 1-файловый Go-установщик (`hw3-installer-*`) с локальным веб-интерфейсом, ADB не требуется.
-- **Android (без ПК):** `MirPayWatchInstaller.apk` (45 КБ) со встроенным Wi-Fi ADB.
-- **iPhone (без ПК):** Python-скрипт `https://ortailss.github.io/mir-wallet-hw3/iphone-install.py` через бесплатный `a-Shell` из App Store.
+- **Android (без ПК):** `MirPayWatchInstaller.apk` (52 КБ) со встроенным Wi-Fi ADB и проверкой подписи APK.
+- **iPhone (без ПК):** Python-скрипт `iphone-install.py` через бесплатный `a-Shell` из App Store с проверкой SHA-256 и подписи APK.
 
 ## Частые ошибки и решения
 
