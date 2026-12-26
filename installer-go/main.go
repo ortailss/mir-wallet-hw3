@@ -348,6 +348,40 @@ func downloadBytes(url string, progressFn func(int)) ([]byte, error) {
 	return out, nil
 }
 
+func isRealADB(addr string) bool {
+	c, err := net.DialTimeout("tcp", addr, 350*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(450 * time.Millisecond))
+	// Send minimal ADB CNXN header; real adbd replies with CNXN or AUTH
+	payload := []byte("host::\x00")
+	var hdr [24]byte
+	hdr[0], hdr[1], hdr[2], hdr[3] = 'C', 'N', 'X', 'N'
+	hdr[7] = 0x01 // version 0x01000000 LE
+	hdr[9] = 0x10 // maxdata 4096 LE
+	hdr[12] = byte(len(payload))
+	var sum uint32
+	for _, b := range payload {
+		sum += uint32(b)
+	}
+	hdr[16], hdr[17], hdr[18], hdr[19] = byte(sum), byte(sum>>8), byte(sum>>16), byte(sum>>24)
+	hdr[20], hdr[21], hdr[22], hdr[23] = ^byte('C'), ^byte('N'), ^byte('X'), ^byte('N')
+	if _, err := c.Write(hdr[:]); err != nil {
+		return false
+	}
+	if _, err := c.Write(payload); err != nil {
+		return false
+	}
+	var resp [4]byte
+	if _, err := io.ReadFull(c, resp[:]); err != nil {
+		return false
+	}
+	tag := string(resp[:])
+	return tag == "CNXN" || tag == "AUTH"
+}
+
 func scanLocalADB() []string {
 	prefixes := localSubnets()
 	if len(prefixes) == 0 {
@@ -373,9 +407,7 @@ func scanLocalADB() []string {
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				addr := target + ":5555"
-				c, err := net.DialTimeout("tcp", addr, 350*time.Millisecond)
-				if err == nil {
-					_ = c.Close()
+				if isRealADB(addr) {
 					mu.Lock()
 					found = append(found, addr)
 					mu.Unlock()
@@ -390,12 +422,35 @@ func scanLocalADB() []string {
 	return found
 }
 
+func isPrivateLAN(v4 net.IP) bool {
+	if v4[0] == 192 && v4[1] == 168 {
+		return true
+	}
+	if v4[0] == 10 {
+		return true
+	}
+	if v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31 {
+		return true
+	}
+	return false
+}
+
+func isVirtualIface(name string) bool {
+	n := strings.ToLower(name)
+	for _, p := range []string{"tun", "utun", "tap", "wg", "tailscale", "docker", "br-", "veth", "virbr", "clash", "mihomo", "sing", "ppp", "zt", "lo"} {
+		if strings.HasPrefix(n, p) || strings.Contains(n, "clash") || strings.Contains(n, "vpn") {
+			return true
+		}
+	}
+	return false
+}
+
 func localSubnets() []string {
 	seen := map[string]bool{}
 	var out []string
 	addIP := func(ip net.IP) {
 		v4 := ip.To4()
-		if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() {
+		if v4 == nil || !isPrivateLAN(v4) {
 			return
 		}
 		pfx := fmt.Sprintf("%d.%d.%d", v4[0], v4[1], v4[2])
@@ -406,7 +461,7 @@ func localSubnets() []string {
 	}
 	if ifaces, err := net.Interfaces(); err == nil {
 		for _, iface := range ifaces {
-			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 || isVirtualIface(iface.Name) {
 				continue
 			}
 			if addrs, err := iface.Addrs(); err == nil {

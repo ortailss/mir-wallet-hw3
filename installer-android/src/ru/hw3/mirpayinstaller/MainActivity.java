@@ -251,10 +251,8 @@ public final class MainActivity extends Activity {
                         for (int i = 1; i <= 254; i++) {
                             final String ip = pfx + "." + i;
                             pool.execute(() -> {
-                                try (Socket s = new Socket()) {
-                                    s.connect(new InetSocketAddress(ip, 5555), 350);
+                                if (isRealAdb(ip, 5555)) {
                                     found.add(ip + ":5555");
-                                } catch (Throwable ignored) {
                                 }
                             });
                         }
@@ -282,6 +280,35 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
+    private boolean isRealAdb(String ip, int port) {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(ip, port), 350);
+            s.setSoTimeout(450);
+            byte[] payload = "host::\0".getBytes(StandardCharsets.UTF_8);
+            int sum = 0;
+            for (byte b : payload) sum += (b & 0xff);
+            byte[] hdr = new byte[24];
+            hdr[0] = 'C'; hdr[1] = 'N'; hdr[2] = 'X'; hdr[3] = 'N';
+            hdr[7] = 0x01;
+            hdr[9] = 0x10;
+            hdr[12] = (byte) payload.length;
+            hdr[16] = (byte) sum; hdr[17] = (byte) (sum >> 8);
+            hdr[18] = (byte) (sum >> 16); hdr[19] = (byte) (sum >> 24);
+            hdr[20] = (byte) ~'C'; hdr[21] = (byte) ~'N'; hdr[22] = (byte) ~'X'; hdr[23] = (byte) ~'N';
+            s.getOutputStream().write(hdr);
+            s.getOutputStream().write(payload);
+            s.getOutputStream().flush();
+            byte[] resp = new byte[4];
+            int n = s.getInputStream().read(resp);
+            if (n == 4) {
+                String tag = new String(resp, StandardCharsets.US_ASCII);
+                return "CNXN".equals(tag) || "AUTH".equals(tag);
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     private Set<String> getLocalSubnets() {
         Set<String> wlanPrefixes = new LinkedHashSet<>();
         Set<String> otherPrefixes = new LinkedHashSet<>();
@@ -291,15 +318,19 @@ public final class MainActivity extends Activity {
                 NetworkInterface ni = ifaces.nextElement();
                 if (!ni.isUp() || ni.isLoopback()) continue;
                 String name = ni.getName() != null ? ni.getName().toLowerCase(Locale.US) : "";
+                if (name.startsWith("tun") || name.startsWith("wg") || name.startsWith("ppp") || name.startsWith("rmnet") || name.startsWith("ccmni")) continue;
                 boolean isWifiOrAp = name.startsWith("wlan") || name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap");
                 Enumeration<InetAddress> addrs = ni.getInetAddresses();
                 while (addrs.hasMoreElements()) {
                     InetAddress a = addrs.nextElement();
                     if (a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress()) {
                         byte[] b = a.getAddress();
-                        String pfx = (b[0] & 0xff) + "." + (b[1] & 0xff) + "." + (b[2] & 0xff);
+                        int b0 = b[0] & 0xff, b1 = b[1] & 0xff, b2 = b[2] & 0xff;
+                        boolean isPrivate = (b0 == 192 && b1 == 168) || b0 == 10 || (b0 == 172 && b1 >= 16 && b1 <= 31);
+                        if (!isPrivate) continue;
+                        String pfx = b0 + "." + b1 + "." + b2;
                         if (isWifiOrAp) wlanPrefixes.add(pfx);
-                        else if (!name.startsWith("rmnet") && !name.startsWith("ccmni")) otherPrefixes.add(pfx);
+                        else otherPrefixes.add(pfx);
                     }
                 }
             }

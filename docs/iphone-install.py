@@ -271,10 +271,17 @@ def auto_discover_adb():
 
     def probe(target_ip):
         try:
-            with socket.create_connection((target_ip, 5555), timeout=0.35):
-                return f"{target_ip}:5555"
+            with socket.create_connection((target_ip, 5555), timeout=0.35) as s:
+                s.settimeout(0.45)
+                payload = b"host::\x00"
+                hdr = struct.pack("<6I", CMD_CNXN, 0x01000000, 4096, len(payload), sum(payload), CMD_CNXN ^ 0xFFFFFFFF)
+                s.sendall(hdr + payload)
+                resp = s.recv(4)
+                if resp in (b"CNXN", b"AUTH"):
+                    return f"{target_ip}:5555"
         except Exception:
             return None
+        return None
 
     targets = [f"{p}.{i}" for p in prefixes for i in range(1, 255)]
     with ThreadPoolExecutor(max_workers=64) as ex:
