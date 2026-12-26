@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>M-Кошелёк — удобный Mir Pay на Huawei Watch 3 / 4 и Wear OS</title>
-<meta name="description" content="Оплата часами Huawei Watch 3/4 и Wear OS через официальный Mir Pay без Bugjaeger и ручных команд. Единый установщик для ПК, Android и iPhone."/>
+<title>M-Кошелёк — удобная оплата Mir Pay на Huawei Watch 3 / 4 и Wear OS</title>
+<meta name="description" content="Бесконтактная оплата часами Huawei Watch 3/4 (работает даже с iPhone!) и Wear OS через официальный Mir Pay. Единый установщик в 1 клик для ПК, Android и iPhone."/>
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="M-Кошелёк — удобная оплата Mir Pay на часах"/>
+<meta property="og:description" content="Оплата на кассе с одной кнопки для Huawei Watch 3/4 (в том числе в связке с iPhone!) и простой установщик для Wear OS."/>
 <style>
   :root{
     --bg:#070a0f;
-    --bg2:#0d131c;
     --card:#111824;
     --card2:#0c111a;
     --line:#1f2a3a;
     --line2:#2c3b52;
     --text:#f0f5fa;
-    --muted:#91a3ba;
+    --muted:#96a8bf;
     --accent:#2ee58c;
     --accent-dim:#102b1f;
     --blue:#56a8ff;
@@ -32,13 +34,14 @@
       radial-gradient(700px 420px at 10% 10%, rgba(86,168,255,.09), transparent 55%),
       var(--bg);
     color:var(--text);
-    line-height:1.58;
+    line-height:1.6;
     -webkit-font-smoothing:antialiased;
   }
   a{color:var(--blue)}
+  .nw{white-space:nowrap}
   .wrap{max-width:1020px;margin:0 auto;padding:24px 18px 72px}
 
-  /* Top nav */
+  /* Nav */
   .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:36px}
   .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--text);text-decoration:none}
   .brand-dot{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#39f09a,#117a47);display:grid;place-items:center;font-size:14px;color:#041a0e;font-weight:900;box-shadow:0 0 18px rgba(46,229,140,.35)}
@@ -52,10 +55,15 @@
   @media(max-width:820px){.hero{grid-template-columns:1fr;text-align:center}}
   .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 13px;border-radius:999px;background:var(--accent-dim);border:1px solid rgba(46,229,140,.3);color:var(--accent);font-size:12.5px;font-weight:700;margin-bottom:16px}
   .pill i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 8px var(--accent)}
-  h1{margin:0 0 14px;font-size:clamp(30px,4.6vw,46px);line-height:1.1;letter-spacing:-.025em}
-  .lead{color:var(--muted);font-size:16px;margin:0 0 24px;max-width:540px}
+  h1{margin:0 0 14px;font-size:clamp(29px,4.5vw,45px);line-height:1.12;letter-spacing:-.025em}
+  .lead{color:var(--muted);font-size:16px;margin:0 0 18px;max-width:560px}
   @media(max-width:820px){.lead{margin-left:auto;margin-right:auto}}
-  .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+  .iphone-note{
+    display:inline-block;background:#111d2e;border:1px solid #223957;border-radius:12px;
+    padding:9px 14px;font-size:13.5px;color:#d6e7fc;margin-bottom:22px;max-width:540px;
+  }
+  .iphone-note strong{color:#fff}
+  .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
   @media(max-width:820px){.cta-row{justify-content:center}}
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:8px;
@@ -92,18 +100,14 @@
     overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
     padding:22px 20px 18px;
   }
-  .watch-ring{
-    position:absolute;inset:4px;border-radius:50%;pointer-events:none;
-    border:5px solid #18202a;
-  }
+  .watch-ring{position:absolute;inset:4px;border-radius:50%;pointer-events:none;border:5px solid #18202a}
   .watch-ring-fill{
     position:absolute;inset:4px;border-radius:50%;pointer-events:none;
     border:5px solid transparent;
     border-top-color:var(--w-accent,#8ab4f8);
     border-right-color:var(--w-accent,#8ab4f8);
     border-bottom-color:var(--w-accent,#8ab4f8);
-    transform:rotate(-20deg);
-    transition:border-color .25s;
+    transform:rotate(-20deg);transition:border-color .25s;
   }
   .watch-glow{
     position:absolute;inset:0;border-radius:50%;pointer-events:none;
@@ -135,7 +139,7 @@
   .w-cbtn.mir{font-size:10px;color:var(--w-accent,#8ab4f8)}
   .w-timer{font-size:18px;font-weight:800;color:#fff;min-width:38px;text-align:center}
   .w-hint{position:relative;z-index:2;font-size:9px;color:rgba(255,255,255,.5);margin-top:-6px}
-  .swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:320px}
+  .swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:330px}
   .sw{
     border:1px solid var(--line2);background:#121822;color:var(--muted);
     padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;transition:.15s;
@@ -143,15 +147,14 @@
   .sw.active,.sw:hover{color:#fff;border-color:var(--accent);background:#14271e}
 
   /* Sections */
-  section{margin-bottom:44px}
+  section{margin-bottom:48px}
   .sec-head{margin-bottom:18px}
   .sec-head h2{margin:0 0 6px;font-size:clamp(22px,3vw,28px);letter-spacing:-.02em}
   .sec-head p{margin:0;color:var(--muted);font-size:14.5px}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
   .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
-  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
-  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
   .feat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
   .feat-ico{font-size:22px;margin-bottom:8px}
   .feat h3{margin:0 0 6px;font-size:15.5px}
@@ -166,13 +169,13 @@
   .compat h3{margin:0 0 6px;font-size:16px}
   .compat p{margin:0;color:var(--muted);font-size:13.5px}
 
-  /* Step screens (Visual Watch Mockup Guides) */
+  /* Visual Watch Mockup Guides */
   .seg{display:inline-flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:18px}
   .seg button{border:none;background:transparent;color:var(--muted);padding:9px 16px;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer}
   .seg button.active{background:var(--accent);color:#042012}
 
   .step-card{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;align-items:center;text-align:center}
-  .step-num{font-size:11.5px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+  .step-num{font-size:11.5px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
   .mini-watch{
     width:176px;height:176px;border-radius:50%;background:#000;
     border:6px solid #2a3444;box-shadow:0 12px 26px rgba(0,0,0,.55);
@@ -182,16 +185,16 @@
   .mw-title{font-size:10.5px;color:#8fa1b8;font-weight:700;margin-bottom:2px}
   .mw-row{
     width:100%;padding:6px 9px;border-radius:9px;background:#161d28;
-    font-size:10.5px;color:#dbe4f0;display:flex;align-items:center;justify-content:space-between;text-align:left;
+    font-size:10.5px;color:#dbe4f0;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;
   }
   .mw-row.hl{background:#123325;border:1.5px solid var(--accent);color:#fff;font-weight:700;box-shadow:0 0 12px rgba(46,229,140,.25)}
   .mw-row.warn{background:#32240d;border:1.5px solid var(--warn);color:#ffda85;font-weight:700}
   .mw-toggle{width:24px;height:13px;border-radius:99px;background:var(--accent);position:relative;flex-shrink:0}
   .mw-toggle:after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#042012}
-  .mw-badge{font-size:10px;background:var(--accent);color:#042012;padding:1px 6px;border-radius:99px;font-weight:800}
-  .mw-ip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;font-weight:800;color:var(--accent);background:#0f281d;border:1px solid rgba(46,229,140,.35);padding:6px 10px;border-radius:10px}
+  .mw-badge{font-size:9.5px;background:var(--accent);color:#042012;padding:1px 6px;border-radius:99px;font-weight:800;white-space:nowrap}
+  .mw-ip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:800;color:var(--accent);background:#0f281d;border:1px solid rgba(46,229,140,.35);padding:4px 8px;border-radius:8px;width:100%;text-align:center}
   .step-card h3{margin:0 0 6px;font-size:15px}
-  .step-card p{margin:0;color:var(--muted);font-size:13px}
+  .step-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
 
   /* Installer Tabs */
   .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
@@ -216,10 +219,7 @@
   .steps-list{padding-left:20px;margin:8px 0}
   .steps-list li{margin-bottom:8px;color:#dce5f0;font-size:14px}
 
-  /* App mockup inside installer */
-  .app-preview{
-    background:#090d12;border:1px solid var(--line2);border-radius:16px;padding:16px;margin-top:14px;
-  }
+  .app-preview{background:#090d12;border:1px solid var(--line2);border-radius:16px;padding:16px;margin-top:14px}
   .ap-bar{display:flex;align-items:center;gap:6px;margin-bottom:12px}
   .ap-bar i{width:9px;height:9px;border-radius:50%;background:#2b3647;display:block}
   .ap-bar span{margin-left:6px;font-size:12px;color:var(--muted);font-family:ui-monospace,monospace}
@@ -247,10 +247,10 @@
   <nav class="nav">
     <a class="brand" href="#"><span class="brand-dot">M</span> M-Кошелёк</a>
     <div class="nav-links">
-      <a class="hide-sm" href="#compat">Часы</a>
+      <a class="hide-sm" href="#compat">Совместимость</a>
       <a class="hide-sm" href="#prep">Инструкция</a>
       <a href="#install">Установить</a>
-      <a class="hide-sm" href="#faq">FAQ</a>
+      <a class="hide-sm" href="#faq">Вопросы</a>
       <a href="https://github.com/ortailss/mir-wallet-hw3" target="_blank" rel="noopener">GitHub</a>
     </div>
   </nav>
@@ -259,18 +259,21 @@
   <section class="hero">
     <div>
       <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.3.0</span></div>
-      <h1>Оплата часами по Mir Pay — без костылей и Bugjaeger</h1>
+      <h1>Удобная оплата часами через <span class="nw">Mir&nbsp;Pay</span> — без&nbsp;Bugjaeger и&nbsp;сложных команд</h1>
       <p class="lead">
-        <strong>M-Кошелёк</strong> делает повседневную оплату на <strong>Huawei Watch 3 / 4</strong> такой же удобной, как на родных часах, а единый установщик в 1 клик настраивает и <strong>Huawei Watch</strong>, и <strong>Wear OS</strong>.
+        <strong>M-Кошелёк</strong> делает повседневную оплату на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> по-настоящему удобной, а&nbsp;единый установщик за&nbsp;пару минут настроит всё автоматически — и&nbsp;для&nbsp;Huawei, и&nbsp;для&nbsp;<span class="nw">Wear&nbsp;OS</span>.
       </p>
+      <div class="iphone-note">
+        <strong>Работает и с&nbsp;iPhone, и с&nbsp;Android:</strong> на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> оплата через <span class="nw">Mir&nbsp;Pay</span> работает полностью автономно прямо на часах — даже если ваш основной смартфон это iPhone.
+      </div>
       <div class="cta-row">
         <a class="btn primary" href="#install">Установить за 2 минуты</a>
         <a class="btn secondary" href="#prep">Пошаговая инструкция</a>
       </div>
       <div class="trust">
-        <span><b>✓</b> Официальный Mir Pay от НСПК</span>
-        <span><b>✓</b> Открытый исходный код</span>
-        <span><b>✓</b> ПК, Android и iPhone</span>
+        <span><b>✓</b> Официальный <span class="nw">Mir&nbsp;Pay</span> от НСПК</span>
+        <span><b>✓</b> Открытый код на GitHub</span>
+        <span><b>✓</b> Установка с ПК, Android и iPhone</span>
       </div>
     </div>
 
@@ -322,29 +325,29 @@
   <!-- FEATURES -->
   <section id="how">
     <div class="sec-head">
-      <h2>Почему M-Кошелёк удобен каждый день</h2>
-      <p>Официальный смартфонный Mir Pay отвечает за карты и NFC в фоне — а вы на кассе видите чистый часовой экран.</p>
+      <h2>Чем M-Кошелёк удобнее обычного <span class="nw">Mir&nbsp;Pay</span> на часах</h2>
+      <p>Официальный <span class="nw">Mir&nbsp;Pay</span> тихо работает в фоне и отвечает за безопасность платежей, а вы на кассе видите аккуратный экран часов.</p>
     </div>
     <div class="grid4">
       <div class="feat">
         <div class="feat-ico">⚡</div>
         <h3>Оплата с одной кнопки</h3>
-        <p>Назначьте M-Кошелёк на нижнюю кнопку часов. Экран не гаснет, повышает яркость и сам закрывается по таймеру.</p>
+        <p>Назначьте M-Кошелёк на нижнюю кнопку часов. Экран не гаснет во время оплаты, сам повышает яркость и закрывается по таймеру.</p>
       </div>
       <div class="feat">
         <div class="feat-ico">📐</div>
         <h3>Авто-DPI прямо с часов</h3>
-        <p>Кнопка <strong>MIR</strong> сама включает 200 DPI для запуска Mir Pay, а для добавления карт есть режим 160 DPI и возврат в 1 тап.</p>
+        <p>Больше не нужно менять масштаб через ПК: кнопка <strong>MIR</strong> сама включает удобный DPI, а для привязки карт есть режим 160 DPI и возврат в 1 касание.</p>
       </div>
       <div class="feat">
         <div class="feat-ico">🎨</div>
-        <h3>13 дизайнов банков</h3>
-        <p>Нейтральный графитовый МИР по умолчанию, Сбер, Т-Банк, ВТБ, Альфа, ГПБ, Ozon, Яндекс Пэй, Халва, ПСБ, Райф, МТС и Почта.</p>
+        <h3>13 дизайнов банковских карт</h3>
+        <p>Нейтральный графитовый МИР по умолчанию плюс Сбер, Т-Банк, ВТБ, Альфа, ГПБ, Ozon, Яндекс Пэй, Халва, ПСБ, Райф, МТС и Почта Банк.</p>
       </div>
       <div class="feat">
         <div class="feat-ico">🔄</div>
         <h3>Обновления без ПК</h3>
-        <p>Свежий официальный Mir Pay (с CDN НСПК) и новые версии M-Кошелька ставятся прямо с часов при включённой отладке по Wi-Fi.</p>
+        <p>Свежий официальный <span class="nw">Mir&nbsp;Pay</span> и новые версии M-Кошелька проверяются и устанавливаются прямо с часов.</p>
       </div>
     </div>
   </section>
@@ -352,33 +355,33 @@
   <!-- COMPATIBILITY -->
   <section id="compat">
     <div class="sec-head">
-      <h2>Какие часы поддерживаются</h2>
-      <p>Один общий установщик — выбор вашей системы часов прямо внутри программы.</p>
+      <h2>Кому подойдёт</h2>
+      <p>Установщик один для всех — нужный тип часов вы просто выбираете внутри.</p>
     </div>
     <div class="grid3">
       <div class="compat">
         <span class="tag ok">✓ Huawei Watch 3 / 4</span>
-        <h3>HarmonyOS 2 / 3 / 4</h3>
-        <p><strong>Watch 3, 3 Pro, 4, 4 Pro</strong> (а также Android-часы с NFC без Wear OS). Ставится <strong>M-Кошелёк</strong> + официальный смартфонный <code>ru.nspk.mirpay</code>, права DPI/NFC и запрет камеры от вылетов.</p>
+        <h3>В связке с iPhone и Android</h3>
+        <p><strong>Watch 3, 3 Pro, 4, 4 Pro</strong> (HarmonyOS 2–4) и Android-часы с NFC без <span class="nw">Wear&nbsp;OS</span>. Ставится <strong>M-Кошелёк</strong> + официальный <span class="nw">Mir&nbsp;Pay</span>, права DPI/NFC и запрет камеры. После настройки часы платят автономно — телефон любой, хоть iPhone.</p>
       </div>
       <div class="compat">
         <span class="tag blue">✓ Wear OS 2.2+</span>
         <h3>Samsung, Xiaomi, OnePlus, Pixel</h3>
-        <p><strong>Galaxy Watch 4–8 / Ultra / FE, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, Pixel Watch, TicWatch.</strong> Установщик ставит официальный <code>ru.nspk.mirpay.wear</code> + 4PDA-фикс экономии батареи.</p>
+        <p><strong>Galaxy Watch 4–8 / Ultra / FE, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, Pixel Watch, TicWatch.</strong> Установщик ставит официальную версию <span class="nw">Mir&nbsp;Pay</span> для часов (<code>ru.nspk.mirpay.wear</code>) и экономит заряд в фоне.</p>
       </div>
       <div class="compat">
         <span class="tag no">✕ Не подойдёт</span>
-        <h3>Закрытые ОС без APK</h3>
-        <p>Apple Watch, Garmin, Amazfit, Huawei Watch GT / Fit, Samsung Galaxy Watch 3 (Tizen). На <strong>Huawei Watch 5 / Ultimate 2</strong> Mir Pay уже доступен официально в AppGallery.</p>
+        <h3>Закрытые системы без APK</h3>
+        <p>Apple Watch, Garmin, Amazfit, Huawei Watch GT / Fit, Samsung Galaxy Watch 3 (Tizen). А на <strong>Huawei Watch 5 / Ultimate 2</strong> <span class="nw">Mir&nbsp;Pay</span> уже доступен официально прямо в AppGallery.</p>
       </div>
     </div>
   </section>
 
-  <!-- STEP 1: PREPARE WATCH WITH VISUAL MOCKUPS -->
+  <!-- STEP 1: PREPARE WATCH -->
   <section id="prep">
     <div class="sec-head">
       <h2>Шаг 1. Подготовьте часы (30 секунд)</h2>
-      <p>Выберите вашу модель часов — покажем точные экраны, куда заходить и что нажать.</p>
+      <p>Выберите вашу систему часов — на макетах подсвечены точные пункты, куда зайти и что включить.</p>
     </div>
 
     <div class="seg">
@@ -386,79 +389,81 @@
       <button id="g-wear" onclick="setGuide('wear')">Wear OS (Samsung / Xiaomi / др.)</button>
     </div>
 
-    <!-- Huawei Guide Mockups -->
+    <!-- Huawei Guide -->
     <div class="grid3" id="guide-hw">
       <div class="step-card">
-        <div class="step-num">Экран 1 · Режим разработчика</div>
+        <div class="step-num">1 · Подключите Wi-Fi на часах</div>
+        <div class="mini-watch">
+          <div class="mw-title">Настройки → Wi-Fi</div>
+          <div class="mw-row hl"><span>Wi-Fi</span><span class="mw-toggle"></span></div>
+          <div class="mw-row hl"><span>Ваш Wi-Fi</span><span class="mw-badge">✓</span></div>
+          <div class="mw-row"><span>Или точка доступа</span><span>📶</span></div>
+        </div>
+        <h3>Подключитесь к Wi-Fi</h3>
+        <p>Подключите часы к той же Wi-Fi сети, где ваш ПК или смартфон. <strong>Если вы не дома</strong> — просто включите точку доступа (режим модема) на телефоне и подключите часы к ней.</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">2 · Режим разработчика</div>
         <div class="mini-watch">
           <div class="mw-title">Настройки → Сведения</div>
           <div class="mw-row"><span>Модель</span><span>WATCH 3/4</span></div>
           <div class="mw-row hl"><span>Версия ПО</span><span class="mw-badge">7× тап</span></div>
           <div class="mw-row"><span>Серийный №</span><span>•••</span></div>
         </div>
-        <h3>Откройте «Сведения»</h3>
-        <p>Нажмите <strong>7 раз</strong> подряд по строке «Версия ПО / Номер сборки», пока не появится надпись «Вы стали разработчиком».</p>
+        <h3>Нажмите 7 раз по «Версия ПО»</h3>
+        <p>Зайдите в <strong>Настройки → Сведения</strong> и нажмите 7 раз подряд по пункту «Версия ПО / Номер сборки», пока не появится сообщение «Вы стали разработчиком».</p>
       </div>
 
       <div class="step-card">
-        <div class="step-num">Экран 2 · Отладка по Wi-Fi</div>
+        <div class="step-num">3 · Отладка по Wi-Fi и IP</div>
         <div class="mini-watch">
           <div class="mw-title">Для разработчиков</div>
           <div class="mw-row hl"><span>Отладка по HDC</span><span class="mw-toggle"></span></div>
           <div class="mw-row hl"><span>Отладка по Wi-Fi</span><span class="mw-toggle"></span></div>
-          <div class="mw-row"><span>Подсветка экрана</span><span>Макс</span></div>
-        </div>
-        <h3>Включите отладку</h3>
-        <p>Зайдите в <strong>Настройки → Для разработчиков</strong> и включите оба пункта: <strong>Отладка по HDC</strong> и <strong>Отладка по Wi-Fi</strong>.</p>
-      </div>
-
-      <div class="step-card">
-        <div class="step-num">Экран 3 · IP-адрес часов</div>
-        <div class="mini-watch">
-          <div class="mw-title">Отладка по Wi-Fi</div>
           <div class="mw-ip">192.168.1.42:5555</div>
-          <div class="mw-row warn"><span>Bluetooth на часах</span><span>ВЫКЛ</span></div>
-          <div class="mw-row"><span>Сеть Wi-Fi</span><span>Домашняя</span></div>
         </div>
-        <h3>Запишите IP и порт</h3>
-        <p>Подключите часы к тому же Wi-Fi, что и ПК/телефон, <strong>временно выключите Bluetooth</strong> на часах и запишите показанный IP.</p>
+        <h3>Включите отладку и запишите IP</h3>
+        <p>Откройте <strong>Настройки → Для разработчиков</strong> и включите <strong>Отладку по HDC</strong> и <strong>Отладку по Wi-Fi</strong>. Сразу под тумблером появится <code>IP:ПОРТ</code> — он понадобится на следующем шаге.</p>
       </div>
     </div>
 
-    <!-- Wear OS Guide Mockups -->
+    <!-- Wear OS Guide -->
     <div class="grid3 hidden" id="guide-wear">
       <div class="step-card">
-        <div class="step-num">Экран 1 · Режим разработчика</div>
+        <div class="step-num">1 · Подключите Wi-Fi на часах</div>
         <div class="mini-watch">
-          <div class="mw-title">О часах → Сведения о ПО</div>
-          <div class="mw-row"><span>One UI / Wear</span><span>4 / 5</span></div>
-          <div class="mw-row hl"><span>Версия ПО</span><span class="mw-badge">7× тап</span></div>
-          <div class="mw-row"><span>Knox</span><span>•••</span></div>
+          <div class="mw-title">Подключения → Wi-Fi</div>
+          <div class="mw-row hl"><span>Wi-Fi</span><span class="mw-toggle"></span></div>
+          <div class="mw-row hl"><span>Ваш Wi-Fi</span><span class="mw-badge">✓</span></div>
+          <div class="mw-row"><span>Или точка доступа</span><span>📶</span></div>
         </div>
-        <h3>Откройте «Сведения о ПО»</h3>
-        <p>Нажмите <strong>7 раз</strong> по «Версия ПО» (или «Номер сборки»), пока режим разработчика не активируется.</p>
+        <h3>Подключитесь к Wi-Fi</h3>
+        <p>Подключите часы к той же Wi-Fi сети, что и устройство для установки (либо к точке доступа, раздаваемой прямо с телефона).</p>
       </div>
 
       <div class="step-card">
-        <div class="step-num">Экран 2 · Беспроводная отладка</div>
+        <div class="step-num">2 · Режим разработчика</div>
+        <div class="mini-watch">
+          <div class="mw-title">О часах → Сведения о ПО</div>
+          <div class="mw-row"><span>Система</span><span>Wear OS</span></div>
+          <div class="mw-row hl"><span>Версия ПО</span><span class="mw-badge">7× тап</span></div>
+          <div class="mw-row"><span>Сборка</span><span>•••</span></div>
+        </div>
+        <h3>Нажмите 7 раз по «Версия ПО»</h3>
+        <p>Откройте <strong>О часах → Сведения о ПО</strong> и нажмите 7 раз подряд по «Версия ПО» (или «Номер сборки»).</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">3 · Беспроводная отладка</div>
         <div class="mini-watch">
           <div class="mw-title">Для разработчиков</div>
           <div class="mw-row hl"><span>Отладка по ADB</span><span class="mw-toggle"></span></div>
           <div class="mw-row hl"><span>Отладка по Wi-Fi</span><span class="mw-toggle"></span></div>
-        </div>
-        <h3>Включите Wi-Fi отладку</h3>
-        <p>В меню <strong>Для разработчиков</strong> включите <strong>Отладка по ADB</strong> и <strong>Беспроводная отладка</strong> (Wi-Fi).</p>
-      </div>
-
-      <div class="step-card">
-        <div class="step-num">Экран 3 · IP и порт</div>
-        <div class="mini-watch">
-          <div class="mw-title">Беспроводная отладка</div>
           <div class="mw-ip">192.168.1.42:37891</div>
-          <div class="mw-row"><span>Wi-Fi</span><span>Одна сеть</span></div>
         </div>
-        <h3>Запишите IP и порт</h3>
-        <p>Введите этот <code>IP:ПОРТ</code> в наш установщик, выберите внутри вкладку <strong>Wear OS</strong> и подтвердите запрос на часах.</p>
+        <h3>Включите отладку и запишите IP</h3>
+        <p>Включите <strong>Отладку по ADB</strong> и <strong>Беспроводную отладку (Wi-Fi)</strong> — прямо под переключателем появится <code>IP:ПОРТ</code> часов.</p>
       </div>
     </div>
   </section>
@@ -467,7 +472,7 @@
   <section id="install" class="card">
     <div class="sec-head">
       <h2>Шаг 2. Запустите единый установщик</h2>
-      <p>Не нужно качать разные версии под Huawei и Wear OS — установщик один, выбор модели часов прямо внутри.</p>
+      <p>Одно приложение на выбор под ваш компьютер или телефон — внутри просто укажете, какие у вас часы: Huawei или <span class="nw">Wear&nbsp;OS</span>.</p>
     </div>
 
     <div class="tabs">
@@ -488,7 +493,7 @@
     <!-- PC / Mac -->
     <div class="panel active" id="p-pc">
       <div class="callout">
-        <strong>Один файл без установки ADB:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется страница, где вы выбираете <strong>Huawei Watch 3/4</strong> или <strong>Wear OS</strong>, вводите IP часов и жмёте одну кнопку.
+        <strong>Один файл без настройки ADB:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, введите IP часов и нажмите одну кнопку.
       </div>
       <div class="btns">
         <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Windows (.exe)</a>
@@ -496,13 +501,13 @@
         <a class="btn secondary" id="dlMacIntel" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ macOS (Intel)</a>
         <a class="btn secondary" id="dlLinux" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Linux (x64)</a>
       </div>
-      <p class="muted" style="font-size:13px">На macOS/Linux разрешите запуск файла: <code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code>. Можно открыть веб-интерфейс установщика даже с iPhone по локальному адресу, который появится в окне терминала.</p>
+      <p class="muted" style="font-size:13px">На macOS и Linux разрешите запуск файла командой <code>chmod +x hw3-installer-* &amp;&amp; ./hw3-installer-*</code>. При желании веб-страницу установщика можно открыть даже с телефона по локальному адресу из окна программы.</p>
 
       <div class="app-preview">
-        <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1:8765 — интерфейс единого установщика</span></div>
+        <div class="ap-bar"><i></i><i></i><i></i><span>http://127.0.0.1:8765 — окно единого установщика</span></div>
         <div class="ap-tabs">
           <div class="ap-tab on">Huawei Watch 3 / 4 · M-Кошелёк + Mir Pay</div>
-          <div class="ap-tab">Wear OS · Mir Pay Watch</div>
+          <div class="ap-tab">Wear OS · Mir Pay для часов</div>
         </div>
         <div class="ap-input">192.168.1.42:5555</div>
         <div class="ap-btn">Установить и настроить</div>
@@ -512,7 +517,7 @@
     <!-- Android -->
     <div class="panel" id="p-android">
       <div class="callout">
-        <strong>Вместо Bugjaeger и ручных команд:</strong> один APK-установщик на телефон (41 КБ). Внутри переключатель <strong>Huawei Watch 3 / 4</strong> и <strong>Wear OS</strong> — вводите IP часов и жмёте «Установить и настроить».
+        <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон (41 КБ). Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, вводите IP часов и нажимаете одну кнопку.
       </div>
       <div class="btns">
         <a class="btn primary" id="dlAndroidInstaller" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Скачать MirPayWatchInstaller.apk</a>
@@ -520,7 +525,7 @@
       </div>
       <ol class="steps-list">
         <li>Установите <strong>MirPayWatchInstaller.apk</strong> на Android-смартфон.</li>
-        <li>Вверху выберите <strong>Huawei Watch 3 / 4</strong> или <strong>Wear OS</strong>.</li>
+        <li>Вверху экрана выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>.</li>
         <li>Введите <code>IP:ПОРТ</code> часов и нажмите <strong>«Установить и настроить»</strong>.</li>
       </ol>
     </div>
@@ -528,7 +533,7 @@
     <!-- iPhone -->
     <div class="panel" id="p-iphone">
       <div class="callout">
-        <strong>Работает прямо с iPhone без компьютера:</strong> используется один общий скрипт — при запуске он сам спросит <code>1</code> (Huawei Watch 3 / 4) или <code>2</code> (Wear OS) и всё установит по Wi-Fi.
+        <strong>Прямо с iPhone без компьютера:</strong> один общий скрипт — при запуске он сам спросит <code>1</code> (<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span>) или <code>2</code> (<span class="nw">Wear&nbsp;OS</span>) и всё установит по Wi-Fi (подходит и домашний Wi-Fi, и режим модема с самого iPhone).
       </div>
       <ol class="steps-list">
         <li>Установите бесплатное приложение <strong>a-Shell</strong> из App Store:
@@ -536,7 +541,7 @@
             <a class="btn apple" href="https://apps.apple.com/ru/app/a-shell/id1473805438" target="_blank" rel="noopener"> Скачать a-Shell в App Store</a>
           </div>
         </li>
-        <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запуске разрешите доступ к локальной сети):</li>
+        <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
       <pre id="iosCmd">curl -sL https://ortailss.github.io/mir-wallet-hw3/iphone-install.py -o install.py &amp;&amp; python3 install.py</pre>
       <div class="btns">
@@ -545,47 +550,87 @@
     </div>
   </section>
 
-  <!-- STEP 3: FINISH ON WATCH -->
+  <!-- STEP 3: SEQUENTIAL 6-STEP SETUP ON WATCH -->
   <section id="finish">
     <div class="sec-head">
       <h2>Шаг 3. Финальная настройка на часах</h2>
-      <p>Три простых действия на экране часов — и можно идти на кассу.</p>
+      <p>Шесть простых шагов подряд — после них часы полностью готовы к оплате на кассе (для <span class="nw">Wear&nbsp;OS</span> достаточно шагов 1 и 3).</p>
     </div>
+
     <div class="grid3">
+      <!-- 1 -->
       <div class="step-card">
         <div class="step-num">1 · Подтвердите подключение</div>
         <div class="mini-watch">
           <div class="mw-title">Отладка по Wi-Fi</div>
-          <div class="mw-row"><span>Разрешить этому ПК?</span></div>
+          <div class="mw-row"><span>Разрешить отладку?</span></div>
           <div class="mw-row hl"><span>☑ Всегда разрешать</span></div>
           <div class="mw-row hl" style="justify-content:center"><span>ОК / Разрешить</span></div>
         </div>
-        <h3>Нажмите «Всегда разрешать»</h3>
-        <p>Когда установщик подключится к часам, на экране всплывёт запрос отладки — поставьте галочку и подтвердите.</p>
+        <h3>Разрешите установку</h3>
+        <p>Когда установщик подключится к часам, на экране появится запрос отладки. Поставьте галочку <strong>«Всегда разрешать»</strong>, нажмите ОК и дождитесь надписи «ГОТОВО».</p>
       </div>
 
+      <!-- 2 -->
       <div class="step-card">
-        <div class="step-num">2 · Привяжите карту Мир</div>
+        <div class="step-num">2 · Первый запуск M-Кошелька</div>
         <div class="mini-watch">
           <div class="mw-title">M-Кошелёк → ⚙</div>
+          <div class="mw-row"><span>Открыть Mir Pay</span></div>
           <div class="mw-row hl"><span>Mir Pay в 160 DPI</span></div>
-          <div class="mw-row warn"><span>ВЕРНУТЬ DPI</span></div>
           <div class="mw-row"><span>PIN-код часов</span><span class="mw-badge">ВКЛ</span></div>
         </div>
-        <h3>Добавьте карту в 160 DPI</h3>
-        <p>На Huawei Watch 3/4 включите <strong>PIN-код часов</strong>, зайдите в <strong>M-Кошелёк → ⚙ → Mir Pay в 160 DPI</strong>, добавьте карту и нажмите <strong>ВЕРНУТЬ DPI</strong>.</p>
+        <h3>Откройте <span class="nw">Mir&nbsp;Pay</span> в 160 DPI</h3>
+        <p>Убедитесь, что на часах включён <strong>PIN-код</strong> экрана. Откройте <strong>M-Кошелёк</strong>, нажмите <strong>⚙</strong> внизу слева и выберите <strong>«<span class="nw">Mir&nbsp;Pay</span> в 160 DPI (карты)»</strong> — масштаб временно уменьшится, чтобы все кнопки поместились.</p>
       </div>
 
+      <!-- 3 -->
       <div class="step-card">
-        <div class="step-num">3 · Быстрый запуск кнопкой</div>
+        <div class="step-num">3 · Привязка карт</div>
+        <div class="mini-watch">
+          <div class="mw-title">Mir Pay</div>
+          <div class="mw-row hl"><span>+ Добавить карту</span></div>
+          <div class="mw-row"><span>Номер · Срок · CVC</span></div>
+          <div class="mw-row"><span>Код из СМС</span><span class="mw-badge">✓</span></div>
+        </div>
+        <h3>Добавьте карты в <span class="nw">Mir&nbsp;Pay</span></h3>
+        <p>Откроется официальный <span class="nw">Mir&nbsp;Pay</span>. Введите данные своей карты «Мир» вручную и подтвердите кодом от банка. Доступ к камере уже отключён установщиком — приложение не вылетит.</p>
+      </div>
+
+      <!-- 4 -->
+      <div class="step-card">
+        <div class="step-num">4 · Возврат масштаба</div>
+        <div class="mini-watch">
+          <div class="mw-title">M-Кошелёк</div>
+          <div class="mw-row warn" style="justify-content:center"><span>● ВЕРНУТЬ DPI</span></div>
+          <div class="mw-row"><span>Карта МИР</span><span>45с</span></div>
+        </div>
+        <h3>Верните обычный DPI</h3>
+        <p>После добавления карт вернитесь в <strong>M-Кошелёк</strong> и нажмите на жёлтую плашку <strong>«ВЕРНУТЬ DPI»</strong> вверху экрана — масштаб часов сразу станет привычным.</p>
+      </div>
+
+      <!-- 5 -->
+      <div class="step-card">
+        <div class="step-num">5 · Настройка под себя</div>
         <div class="mini-watch">
           <div class="mw-title">Настройки → Нижняя кнопка</div>
-          <div class="mw-row"><span>Тренировка</span></div>
           <div class="mw-row hl"><span>M-Кошелёк</span><span class="mw-badge">✓</span></div>
-          <div class="mw-row"><span>Кошелёк Huawei</span></div>
+          <div class="mw-row"><span>Карта · Таймер · Вибро</span></div>
         </div>
-        <h3>Повесьте на нижнюю кнопку</h3>
-        <p>В настройках Huawei Watch выберите <strong>M-Кошелёк</strong> для нижней кнопки. На кассе — одно нажатие, и часы готовы к оплате!</p>
+        <h3>Дизайн карты и быстрая кнопка</h3>
+        <p>В <strong>⚙</strong> M-Кошелька выберите дизайн карты (13 вариантов), таймер, яркость и вибрацию. Затем в настройках часов назначьте <strong>M-Кошелёк</strong> на <strong>нижнюю физическую кнопку</strong> — оплата будет открываться одним нажатием.</p>
+      </div>
+
+      <!-- 6 -->
+      <div class="step-card">
+        <div class="step-num">6 · Обновления с часов</div>
+        <div class="mini-watch">
+          <div class="mw-title">M-Кошелёк → Обновления</div>
+          <div class="mw-row hl"><span>Обновить Mir Pay</span></div>
+          <div class="mw-row hl"><span>Обновить M-Кошелёк</span></div>
+        </div>
+        <h3>Обновляйтесь без телефона и ПК</h3>
+        <p>Когда выйдут новые версии, просто включите на часах <strong>«Отладку по Wi-Fi»</strong>, откройте <strong>M-Кошелёк → ⚙ → Обновления</strong> и нажмите кнопку. При первом таком обновлении один раз нажмите «Всегда разрешать» на часах — дальше всё будет ставиться само.</p>
       </div>
     </div>
   </section>
@@ -598,28 +643,33 @@
 
     <details>
       <summary>Это безопасно? Видит ли M-Кошелёк данные моей карты?</summary>
-      <p>Нет. Ваши карты хранятся и токенизируются исключительно внутри <strong>официального немодифицированного Mir Pay от НСПК</strong> (скачивается напрямую с официального CDN <code>vamprivet.ru/mirpay</code> с оригинальной цифровой подписью НСПК). M-Кошелёк не запрашивает реквизиты, не перехватывает NFC-данные и полностью открыт на GitHub — это удобный часовой интерфейс оплаты и помощник для DPI/NFC.</p>
+      <p>Нет. Ваши карты добавляются и хранятся исключительно внутри <strong>официального немодифицированного <span class="nw">Mir&nbsp;Pay</span> от НСПК</strong> (установщик скачивает его напрямую с официального сервера <code>vamprivet.ru/mirpay</code> с родной цифровой подписью). M-Кошелёк не запрашивает реквизиты, не перехватывает платежи и полностью открыт на GitHub — он лишь держит экран часов включённым во время оплаты и помогает управлять DPI и NFC.</p>
     </details>
 
     <details>
-      <summary>Почему в Mir Pay появляется ошибка 020500101f?</summary>
-      <p>Чаще всего она возникает, если на часах не задан <strong>PIN-код</strong>, нет выхода в интернет без VPN, сбилось время или осталась отключённой системная служба <code>com.android.packageinstaller</code> / <code>com.huawei.hwid</code>. Наш установщик сам включает все нужные службы обратно и запрещает камеру Mir Pay, чтобы не было вылетов при добавлении карты.</p>
+      <summary>Нужно ли выключать Bluetooth на часах во время установки?</summary>
+      <p>Обычно нет — всё работает и с включённым Bluetooth. Выключать его на время установки стоит только в том случае, если часы «засыпают» по Wi-Fi и не показывают IP-адрес под переключателем «Отладка по Wi-Fi».</p>
     </details>
 
     <details>
-      <summary>Как обновлять Mir Pay и M-Кошелёк дальше?</summary>
-      <p>Больше не нужен ни ПК, ни телефон: включите на часах <strong>«Отладка по Wi-Fi»</strong> в меню «Для разработчиков», откройте <strong>M-Кошелёк → ⚙ → Обновления</strong> и нажмите кнопку обновления. Приложение само проверит версию (за 48 КБ), скачает и установит обновление прямо на часах.</p>
+      <summary>Что делать, если в <span class="nw">Mir&nbsp;Pay</span> появляется ошибка 020500101f?</summary>
+      <p>Проверьте три вещи на часах: задан ли <strong>PIN-код</strong> блокировки экрана, есть ли выход в интернет по Wi-Fi <strong>без VPN</strong> и правильно ли выставлено время. Системные службы (<code>packageinstaller</code> и <code>hwid</code>) наш установщик сам включает обратно, чтобы эта ошибка не появлялась.</p>
     </details>
 
     <details>
-      <summary>Почему на Wear OS установщик ставит другой Mir Pay?</summary>
-      <p>Для Wear OS у НСПК есть официальная часовая версия <code>ru.nspk.mirpay.wear</code> — на Samsung, Xiaomi, OnePlus и Pixel Watch она работает нативно, поэтому установщик ставит именно её. А на Huawei Watch 3 / 4 эта сборка физически не ставится (нет библиотеки Google Wear OS), поэтому там используется официальный <code>ru.nspk.mirpay</code> в паре с нашим <strong>M-Кошельком</strong>.</p>
+      <summary>Почему на <span class="nw">Wear&nbsp;OS</span> установщик ставит другой <span class="nw">Mir&nbsp;Pay</span>?</summary>
+      <p>Для <span class="nw">Wear&nbsp;OS</span> у НСПК есть официальная версия для часов (<code>ru.nspk.mirpay.wear</code>) — на Samsung, Xiaomi, OnePlus и Pixel Watch она работает нативно, поэтому установщик ставит сразу её. На <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> эта версия не устанавливается (в системе нет библиотек Google <span class="nw">Wear&nbsp;OS</span>), поэтому там работает официальный <span class="nw">Mir&nbsp;Pay</span> в паре с нашим <strong>M-Кошельком</strong>.</p>
+    </details>
+
+    <details>
+      <summary>Нужен ли интернет на часах на кассе?</summary>
+      <p>Для самой оплаты на терминале интернет не нужен — <span class="nw">Mir&nbsp;Pay</span> хранит запас одноразовых платёжных ключей прямо в памяти часов. Просто периодически подключайте часы к Wi-Fi (или открывайте <span class="nw">Mir&nbsp;Pay</span> дома), чтобы запас ключей обновлялся.</p>
     </details>
   </section>
 
   <footer>
     Открытый исходный код: <a href="https://github.com/ortailss/mir-wallet-hw3" target="_blank" rel="noopener">github.com/ortailss/mir-wallet-hw3</a> · Все релизы: <a href="https://github.com/ortailss/mir-wallet-hw3/releases" target="_blank" rel="noopener">GitHub Releases</a><br/>
-    Официальные APK Mir Pay загружаются напрямую с CDN НСПК (<code>vamprivet.ru/mirpay</code>). Проект не аффилирован с АО «НСПК» и Huawei.
+    Официальные APK <span class="nw">Mir&nbsp;Pay</span> загружаются напрямую с сервера НСПК (<code>vamprivet.ru/mirpay</code>). Проект создан энтузиастами и не связан с АО «НСПК» и Huawei.
   </footer>
 </div>
 
