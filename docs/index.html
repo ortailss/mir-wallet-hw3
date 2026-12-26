@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>M-Кошелёк — Mir Pay (Мир Пэй) на Huawei Watch 3 / 4 и Wear OS</title>
 <meta name="description" content="Как установить и удобно платить Mir Pay (Мир Пэй) на Huawei Watch 3, 3 Pro, 4, 4 Pro (работает даже с iPhone!) и Wear OS без Bugjaeger. Единый установщик с автопоиском часов для ПК, Android и iPhone."/>
-<meta name="keywords" content="Mir Pay, Мир Пэй, Huawei Watch 3, Huawei Watch 4, Huawei Watch 3 Pro, Huawei Watch 4 Pro, оплата часами, Wear OS, Samsung Galaxy Watch, iPhone, HarmonyOS, без Bugjaeger, M-Кошелёк"/>
+<meta name="keywords" content="Mir Pay, Мир Пэй, Huawei Watch 3, Huawei Watch 4, Huawei Watch 3 Pro, Huawei Watch 4 Pro, оплата часами, Wear OS, TicWatch Pro 3, Fossil Gen 6, Samsung Galaxy Watch, iPhone, HarmonyOS, без Bugjaeger, M-Кошелёк"/>
 <link rel="canonical" href="https://ortailss.github.io/mir-wallet-hw3/"/>
 <meta name="robots" content="index,follow,max-image-preview:large"/>
 <meta property="og:type" content="website"/>
@@ -232,11 +232,36 @@
   .feat h3{margin:0 0 6px;font-size:15.5px}
   .feat p{margin:0;color:var(--muted);font-size:13.5px}
 
-  /* Compatibility */
+  /* Compatibility & Interactive Checker */
+  .checker{background:var(--card);border:1px solid var(--line2);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  .chk-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:10px}
+  .chk-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .chk-pill{
+    border:1px solid var(--line2);background:var(--card2);color:#d0dceb;
+    padding:8px 13px;border-radius:11px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s;
+  }
+  .chk-pill:hover{border-color:#445a78;color:#fff}
+  .chk-pill.active{border-color:var(--accent);background:#10291e;color:#fff;box-shadow:0 0 0 1px rgba(46,229,140,.25)}
+  .chk-phone{display:inline-flex;background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:3px;gap:4px;margin-bottom:16px}
+  .chk-phone button{border:none;background:transparent;color:var(--muted);padding:7px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+  .chk-phone button.active{background:#1d2b40;color:#fff}
+  .chk-res{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:18px;transition:border-color .2s}
+  .chk-res.st-ok{border-color:rgba(46,229,140,.4)}
+  .chk-res.st-blue{border-color:rgba(86,168,255,.4)}
+  .chk-res.st-warn{border-color:rgba(255,180,51,.4)}
+  .chk-res.st-no{border-color:rgba(255,102,102,.35)}
+  .chk-res h3{margin:0 0 8px;font-size:17px;line-height:1.3}
+  .chk-res p{margin:0 0 10px;color:#cdd9e8;font-size:14px}
+  .chk-models{font-size:12.5px;color:var(--muted);background:#090d13;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:12px}
+  .chk-models strong{color:#dbe6f5}
+  .chk-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .chk-actions .btn{padding:10px 16px;font-size:13.5px}
+
   .compat{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:18px}
   .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:10px}
   .tag.ok{background:#102b1f;color:var(--accent)}
   .tag.blue{background:#11233a;color:var(--blue)}
+  .tag.warn{background:#33240b;color:var(--warn)}
   .tag.no{background:#311417;color:var(--red)}
   .compat h3{margin:0 0 6px;font-size:16px}
   .compat p{margin:0;color:var(--muted);font-size:13.5px}
@@ -427,14 +452,36 @@
   <!-- COMPATIBILITY -->
   <section id="compat">
     <div class="sec-head">
-      <h2>На каких часах работает</h2>
-      <p>Честный список популярных моделей — сразу понятно, подойдёт ли наш установщик или лучше использовать официальный способ.</p>
+      <h2>Подойдёт ли на мои часы?</h2>
+      <p>Выберите вашу модель и телефон — сразу покажем, заработает ли наш установщик или какой способ оплаты подойдёт лучше.</p>
     </div>
+
+    <div class="checker" id="watchChecker">
+      <div class="chk-label">1. Какие у вас часы?</div>
+      <div class="chk-row" role="tablist" aria-label="Выбор модели часов">
+        <button class="chk-pill active" data-watch="hw34" onclick="selectWatch('hw34')">Huawei Watch 3 / 4</button>
+        <button class="chk-pill" data-watch="wear23" onclick="selectWatch('wear23')">Wear OS 2 / 3</button>
+        <button class="chk-pill" data-watch="wear45" onclick="selectWatch('wear45')">Wear OS 4 / 5</button>
+        <button class="chk-pill" data-watch="hw5" onclick="selectWatch('hw5')">Huawei Watch 5</button>
+        <button class="chk-pill" data-watch="hwgt" onclick="selectWatch('hwgt')">Huawei GT / Fit</button>
+        <button class="chk-pill" data-watch="apple" onclick="selectWatch('apple')">Apple Watch</button>
+        <button class="chk-pill" data-watch="other" onclick="selectWatch('other')">Amazfit / Garmin / др.</button>
+      </div>
+
+      <div class="chk-label">2. Ваш основной телефон</div>
+      <div class="chk-phone" role="tablist" aria-label="Выбор телефона">
+        <button class="active" id="ph-android" onclick="selectPhone('android')">📱 Android</button>
+        <button id="ph-iphone" onclick="selectPhone('iphone')">🍏 iPhone</button>
+      </div>
+
+      <div class="chk-res st-ok" id="chkRes" aria-live="polite"></div>
+    </div>
+
     <div class="grid3">
       <div class="compat">
         <span class="tag ok">✓ Поддерживаются полностью</span>
-        <h3>Huawei Watch 3 / 4 (iPhone и Android)</h3>
-        <p><strong>Huawei Watch 3, Watch 3 Pro, Watch 3 Pro New, Watch 4, Watch 4 Pro, Watch 4 Pro Space Edition</strong> (HarmonyOS 2–4), китайские <strong>Oppo Watch</strong> (ColorOS Watch) и другие Android-часы с NFC без <span class="nw">Wear&nbsp;OS</span>, а также часы на <strong><span class="nw">Wear&nbsp;OS</span> 2 / 3</strong> с отладкой по Wi-Fi (IP:5555). После настройки Huawei Watch 3/4 платят автономно — даже в связке с iPhone.</p>
+        <h3>Huawei Watch 3 / 4 и <span class="nw">Wear&nbsp;OS</span> 2 / 3</h3>
+        <p><strong>Huawei Watch 3, 3 Pro, 3 Pro New, 4, 4 Pro, 4 Pro Space Edition</strong> (HarmonyOS 2–4, работают с iPhone и Android), китайские <strong>Oppo Watch</strong> (ColorOS Watch), а также часы на <strong><span class="nw">Wear&nbsp;OS</span> 2 / 3</strong>: <strong>TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (<span class="nw">Wear&nbsp;OS</span>), Xiaomi Mi Watch (<span class="nw">Wear&nbsp;OS</span>), Suunto 7, Moto 360 (3rd Gen), Galaxy Watch 4 / 5</strong> (если ещё на <span class="nw">Wear&nbsp;OS</span> 3.5) и <strong>Pixel Watch 1</strong> (до обновления на <span class="nw">Wear&nbsp;OS</span> 4).</p>
       </div>
       <div class="compat">
         <span class="tag blue">ℹ Wear OS 4 / 5 — через WearPlay</span>
@@ -442,9 +489,9 @@
         <p><strong>Samsung Galaxy Watch 4 / 5 / 6 / 7 / 8 / Ultra / FE, Google Pixel Watch 1–3, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5.</strong> На этих моделях используется беспроводная отладка с кодом сопряжения, поэтому проще ставить официальный <span class="nw">Mir&nbsp;Pay</span> через <a href="https://www.rustore.ru/catalog/search?query=WearPlay" target="_blank" rel="noopener">WearPlay (RuStore)</a> — подробнее в <a href="https://4pda.to/forum/index.php?act=search&amp;query=Mir+Pay+Watch+Wear+OS" target="_blank" rel="noopener">теме на 4PDA</a>.</p>
       </div>
       <div class="compat">
-        <span class="tag no">✕ Не предусмотрено</span>
-        <h3>Закрытые ОС и Watch 5</h3>
-        <p><strong>Apple Watch</strong> (watchOS), <strong>Garmin</strong>, <strong>Amazfit</strong> (Zepp OS), <strong>Huawei Watch GT 2/3/4/5/6 и Fit</strong> (LiteOS / HarmonyOS Lite), <strong>Samsung Galaxy Watch 3</strong> и старше (Tizen), <strong>Mi Band / Honor Watch</strong> — туда APK не ставится. А на <strong>Huawei Watch 5 / Ultimate 2</strong> <span class="nw">Mir&nbsp;Pay</span> уже есть официально прямо в AppGallery.</p>
+        <span class="tag no">✕ Закрытые ОС и Watch 5</span>
+        <h3>Apple Watch, GT / Fit, Garmin, Amazfit</h3>
+        <p><strong>Apple Watch</strong> (watchOS — оплата Сбером через «Вжух» по Bluetooth или NFC-стикер в ремешке), <strong>Huawei Watch GT 4/5/6 и Fit 3/4/5</strong> (LiteOS — без APK; на версиях с NFC есть официальный клиент/FlipUp), <strong>Garmin, Amazfit, Galaxy Watch 3</strong> (Tizen), <strong>Mi Band</strong>. На <strong>Huawei Watch 5 / Ultimate 2</strong> <span class="nw">Mir&nbsp;Pay</span> уже есть официально в AppGallery.</p>
       </div>
     </div>
   </section>
@@ -861,12 +908,116 @@ function fallbackCopy(text, done) {
   document.body.removeChild(ta);
 }
 
-// Auto-select installer tab for current user device
+// Interactive "Will it work on my watch?" checker
+let curWatch = 'hw34';
+let curPhone = 'android';
+
+function selectWatch(id) {
+  curWatch = id;
+  document.querySelectorAll('.chk-pill').forEach(b => b.classList.toggle('active', b.dataset.watch === id));
+  renderChecker();
+}
+
+function selectPhone(ph) {
+  curPhone = ph;
+  document.getElementById('ph-android').classList.toggle('active', ph === 'android');
+  document.getElementById('ph-iphone').classList.toggle('active', ph === 'iphone');
+  renderChecker();
+}
+
+function jumpToInstall(guideType) {
+  setGuide(guideType);
+  if (curPhone === 'iphone') showTab('iphone');
+  else showTab('android');
+  const el = document.getElementById('prep');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderChecker() {
+  const isIos = curPhone === 'iphone';
+  const box = document.getElementById('chkRes');
+  let st = 'st-ok', tagCls = 'ok', tagTxt = '', title = '', desc = '', models = '', actions = '';
+
+  if (curWatch === 'hw34') {
+    tagTxt = isIos ? '✓ Отлично работает даже с iPhone!' : '✓ Поддерживается полностью';
+    title = 'Ставьте наш M-Кошелёк + официальный Mir Pay';
+    desc = isIos
+      ? 'Наш установщик ставит на часы официальный Mir Pay и M-Кошелёк прямо с вашего iPhone (через бесплатный a-Shell) или с ПК. После настройки часы платят полностью автономно — даже без телефона рядом.'
+      : 'Наш единый установщик за 2 минуты поставит официальный Mir Pay и M-Кошелёк с вашего Android-смартфона или ПК без Bugjaeger и ручных команд.';
+    models = '<strong>Подходят:</strong> Huawei Watch 3, 3 Pro, 3 Pro New, 4, 4 Pro, 4 Pro Space Edition (HarmonyOS 2–4), китайские Oppo Watch (ColorOS Watch) и другие Android-часы с NFC.';
+    actions = '<button class="btn primary" onclick="jumpToInstall(\'hw\')">Перейти к установке ↓</button>';
+  } else if (curWatch === 'wear23') {
+    tagTxt = '✓ Подходит наш единый установщик';
+    title = 'Установщик поставит официальный Mir Pay для часов';
+    desc = isIos
+      ? 'Единый установщик работает и с iPhone (через a-Shell) или с ПК: поставит официальный Mir Pay для Wear OS и применит фикс расхода батареи. Учтите только, что часы на Wear OS 3 обычно требуют Android для первичного сопряжения, а Wear OS 2 работают с iPhone.'
+      : 'Выберите режим «Wear OS» внутри нашего установщика — он сам скачает официальный Mir Pay для часов с сервера НСПК, установит по Wi-Fi и применит фикс расхода батареи в фоне.';
+    models = '<strong>Популярные модели:</strong> TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Samsung Galaxy Watch 4 / 5 (если ещё на Wear OS 3.5), Pixel Watch 1 (до обновления на Wear OS 4).';
+    actions = '<button class="btn primary" onclick="jumpToInstall(\'wear\')">Перейти к установке ↓</button>';
+  } else if (curWatch === 'wear45') {
+    st = 'st-blue'; tagCls = 'blue';
+    tagTxt = 'ℹ Проще поставить через WearPlay';
+    title = 'Для Wear OS 4 / 5 лучше использовать WearPlay';
+    desc = 'На Wear OS 4 и 5 беспроводная отладка требует одноразовый код сопряжения, поэтому наш установщик сюда не нацелен. Проще и быстрее поставить официальный Mir Pay для часов через приложение <strong>WearPlay</strong> из RuStore (или по инструкции в ветке 4PDA).';
+    models = '<strong>Популярные модели:</strong> Samsung Galaxy Watch 4 / 5 / 6 / 7 / 8 / Ultra / FE, Google Pixel Watch 1–3, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5.';
+    actions = '<a class="btn primary" href="https://www.rustore.ru/catalog/search?query=WearPlay" target="_blank" rel="noopener">Открыть WearPlay (RuStore) ↗</a>'
+            + '<a class="btn secondary" href="https://4pda.to/forum/index.php?act=search&amp;query=Mir+Pay+Watch+Wear+OS" target="_blank" rel="noopener">Инструкция на 4PDA ↗</a>';
+  } else if (curWatch === 'hw5') {
+    st = 'st-blue'; tagCls = 'ok';
+    tagTxt = '✓ Работает официально из AppGallery';
+    title = 'Наш установщик не нужен — ставьте из AppGallery';
+    desc = isIos
+      ? 'На Huawei Watch 5 и Ultimate 2 (HarmonyOS 5+) официальный Mir Pay уже доступен в магазине AppGallery прямо на часах. Единственный нюанс с iPhone — для первичной привязки карт может понадобиться Android с Huawei Health.'
+      : 'На Huawei Watch 5 и Ultimate 2 (HarmonyOS 5+) официальный Mir Pay уже доступен напрямую в AppGallery на часах и через Huawei Health — сторонние установщики не требуются.';
+    models = '<strong>Модели:</strong> Huawei Watch 5, Huawei Watch Ultimate 2 (HarmonyOS 5.0.3+).';
+    actions = '<a class="btn secondary" href="https://vamprivet.ru/mirpay/" target="_blank" rel="noopener">Официальный сайт Mir Pay ↗</a>';
+  } else if (curWatch === 'hwgt') {
+    st = 'st-warn'; tagCls = 'warn';
+    tagTxt = '⚠ HarmonyOS Lite — APK не ставятся';
+    title = isIos ? 'С iPhone напрямую нельзя, но есть обходные варианты' : 'Наш установщик не подойдёт — проверяйте AppGallery и FlipUp';
+    desc = isIos
+      ? 'Серии GT и Fit работают на облегчённой системе LiteOS — наш установщик туда не подходит. На моделях с аппаратным NFC владельцы iPhone на 4PDA временно привязывают часы к любому Android, ставят <strong>FlipUp</strong> (карты Сбера) или официальный клиент (HarmonyOS 5.0.3+), а затем переподключают часы обратно к iPhone. Альтернатива для любого банка — NFC-стикер в ремешке.'
+      : 'Серии GT и Fit работают на облегчённой системе LiteOS (без Android и APK). Если в вашей модели есть аппаратный NFC и прошивка HarmonyOS 5.0.3+, проверьте официальный <strong>Mir Pay</strong> в AppGallery / Huawei Health или приложение <strong>FlipUp</strong> (для карт Сбера).';
+    models = '<strong>Модели:</strong> Huawei Watch GT 4 / GT 5 / GT 5 Pro / GT 6, Watch Fit 3 / Fit 4 / Fit 4 Pro (только версии с NFC!). На GT 1–3 и Fit без NFC оплата через часы невозможна.';
+    actions = '<a class="btn secondary" href="https://4pda.to/forum/index.php?act=search&amp;query=FlipUp+Huawei+Watch" target="_blank" rel="noopener">Опыт пользователей на 4PDA ↗</a>';
+  } else if (curWatch === 'apple') {
+    st = 'st-warn'; tagCls = 'warn';
+    tagTxt = '⚠ NFC заблокирован Apple, но есть 2 рабочих пути';
+    title = 'Оплата на Apple Watch в России: «Вжух» или NFC-ремешок';
+    desc = 'Встроенный NFC на Apple Watch закрыт Apple для российских карт, поэтому поставить Mir Pay сюда нельзя. Рабочих вариантов два: <strong>1) для карт Сбера</strong> — технология <strong>«Вжух»</strong> (оплата по Bluetooth на новых терминалах Сбера, работает автономно без iPhone на watchOS 10+; следите за актуальным названием приложения Сбера в App Store); <strong>2) для любого другого банка</strong> (Т-Банк, Альфа, ВТБ и др.) — платёжный NFC-стикер банка в специальном ремешке для Apple Watch (работает на 100% терминалов).';
+    models = '<strong>Для «Вжух» (BLE):</strong> Apple Watch Series 4 и новее, SE, Ultra с watchOS 10+. <strong>Для NFC-ремешка:</strong> любые Apple Watch.';
+    actions = '';
+  } else {
+    st = 'st-no'; tagCls = 'no';
+    tagTxt = '✕ Mir Pay не поддерживается';
+    title = 'Закрытая система — приложения оплаты не установить';
+    desc = 'На эти часы и фитнес-браслеты нельзя установить Android-приложения и Mir Pay, так как они работают на закрытых операционных системах без поддержки HCE. Единственный универсальный способ платить запястьем — платёжный NFC-стикер вашего банка на/в ремешке.';
+    models = '<strong>Примеры:</strong> Garmin, Amazfit (Zepp OS), Samsung Galaxy Watch 3 и старше (Tizen), Huawei Watch GT 1–3, Xiaomi Mi Band, Honor Watch.';
+    actions = '';
+  }
+
+  box.className = 'chk-res ' + st;
+  box.innerHTML =
+    '<span class="tag ' + tagCls + '">' + tagTxt + '</span>' +
+    '<h3>' + title + '</h3>' +
+    '<p>' + desc + '</p>' +
+    '<div class="chk-models">' + models + '</div>' +
+    (actions ? '<div class="chk-actions">' + actions + '</div>' : '');
+}
+
+// Auto-select installer tab & checker phone for current user device
 (function() {
   const ua = navigator.userAgent || '';
-  if (/iPhone|iPad|iPod/i.test(ua)) showTab('iphone');
-  else if (/Android/i.test(ua)) showTab('android');
-  else showTab('pc');
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    showTab('iphone');
+    selectPhone('iphone');
+  } else if (/Android/i.test(ua)) {
+    showTab('android');
+    selectPhone('android');
+  } else {
+    showTab('pc');
+    selectPhone('android');
+  }
 })();
 
 fetch('https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest')

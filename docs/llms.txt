@@ -16,8 +16,12 @@
    - **Работает в связке с iPhone и Android:** после настройки оплата на Huawei Watch 3/4 работает полностью автономно на часах, даже если основной смартфон — iPhone.
 
 2. **Wear OS:**
-   - На Wear OS 2/3 с классической отладкой по Wi-Fi (`IP:5555`) единый установщик ставит официальный `ru.nspk.mirpay.watch-latest.apk` с сервера НСПК + фикс батареи.
+   - На Wear OS 2/3 с классической отладкой по Wi-Fi (`IP:5555`) — TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Galaxy Watch 4/5 (на Wear OS 3.5), Pixel Watch 1 (до обновления на Wear OS 4) — единый установщик ставит официальный `ru.nspk.mirpay.watch-latest.apk` с сервера НСПК + фикс батареи.
    - На Wear OS 4/5 (Samsung Galaxy Watch 4–8/Ultra/FE, Pixel Watch, Xiaomi Watch 2/2 Pro, OnePlus Watch 2/3, TicWatch Pro 5) проще использовать официальный WearPlay из RuStore.
+3. **Другие популярные часы (справочно на сайте):**
+   - Huawei Watch 5 / Ultimate 2 (HarmonyOS 5+): официальный Mir Pay уже есть в AppGallery.
+   - Huawei Watch GT 4/5/6 и Fit 3/4/5 (HarmonyOS Lite): APK не ставятся; на версиях с NFC есть официальный клиент (HarmonyOS 5.0.3+) или FlipUp (Сбер), для iPhone — только через временный Android либо NFC-стикер.
+   - Apple Watch: NFC заблокирован Apple; для карт Сбера работает «Вжух» (BLE, watchOS 10+), для остальных банков — NFC-стикер в ремешке.
 
 ## Единый установщик (без Bugjaeger и ручных команд)
 
