@@ -1,0 +1,33 @@
+# M-Кошелёк — Mir Pay на Huawei Watch 3 / 4 и Wear OS
+
+> Открытый проект для удобной бесконтактной оплаты картами «Мир» (Mir Pay / Мир Пэй) на смарт-часах Huawei Watch 3, Huawei Watch 3 Pro, Huawei Watch 4, Huawei Watch 4 Pro (HarmonyOS 2/3/4) и часах на Wear OS (Samsung Galaxy Watch 4–8/Ultra, Xiaomi Watch 2/2 Pro, OnePlus Watch 2/3, Pixel Watch, TicWatch).
+
+- Официальный сайт и пошаговая инструкция: https://ortailss.github.io/mir-wallet-hw3/
+- Репозиторий с исходным кодом: https://github.com/ortailss/mir-wallet-hw3
+- Последний релиз и файлы установщиков: https://github.com/ortailss/mir-wallet-hw3/releases/latest
+
+## Какую проблему решает проект
+
+1. **Huawei Watch 3 / 3 Pro / 4 / 4 Pro (HarmonyOS 2–4):**
+   - Официальная версия Mir Pay для Wear OS (`ru.nspk.mirpay.wear` / `ru.nspk.mirpay.watch-latest.apk`) не устанавливается на Huawei Watch 3/4 с ошибкой `INSTALL_FAILED_MISSING_SHARED_LIBRARY`, так как требует системную библиотеку `com.google.android.wearable`.
+   - Официальный Mir Pay в AppGallery для часов Huawei требует HarmonyOS 5.0.3+ (Watch 5 / Ultimate 2) и недоступен на Watch 3/4.
+   - Обычный смартфонный Mir Pay (`ru.nspk.mirpay`) работает на Huawei Watch 3/4 через NFC HCE, но его интерфейс не адаптирован под круглый экран часов, требует ручной смены DPI (`wm density`), запрета камеры от вылетов и неудобен на кассе.
+   - **Решение M-Кошелёк:** официальный немодифицированный `ru.nspk.mirpay` (с оригинальной подписью НСПК с `vamprivet.ru/mirpay`) отвечает за хранение карт и NFC-оплату в фоне, а лёгкое приложение **M-Кошелёк** (`ru.hw3.mirpaywallet`, без зависимостей от Wear OS и Google Play Services) даёт удобный экран оплаты по нажатию нижней физической кнопки часов (не гаснет экран, таймер 15–60 с, 13 дизайнов банковских карт, авто-DPI 160/180/200 прямо с часов, назначение Mir Pay основным NFC и обновления прямо с часов).
+   - **Работает в связке с iPhone и Android:** после настройки оплата на Huawei Watch 3/4 работает полностью автономно на часах, даже если основной смартфон — iPhone.
+
+2. **Wear OS 2.2+ (Samsung Galaxy Watch, Xiaomi Watch 2, OnePlus Watch, Pixel Watch, TicWatch):**
+   - Единый установщик скачивает официальный `ru.nspk.mirpay.watch-latest.apk` с CDN НСПК, устанавливает по Wi-Fi ADB без Bugjaeger и WearPlay и по желанию применяет ограничение фонового расхода батареи (`RUN_ANY_IN_BACKGROUND ignore`).
+
+## Единый установщик (без Bugjaeger и ручных команд)
+
+Все установщики поддерживают выбор режима (Huawei Watch 3/4 или Wear OS) внутри и автоматический поиск часов в локальной Wi-Fi сети или точке доступа телефона (с проверкой реального ADB-ответа `CNXN`/`AUTH`):
+
+- **Windows / macOS / Linux:** 1-файловый Go-установщик (`hw3-installer-*`) с локальным веб-интерфейсом, ADB не требуется.
+- **Android (без ПК):** `MirPayWatchInstaller.apk` (45 КБ) со встроенным Wi-Fi ADB.
+- **iPhone (без ПК):** Python-скрипт `https://ortailss.github.io/mir-wallet-hw3/iphone-install.py` через бесплатный `a-Shell` из App Store.
+
+## Частые ошибки и решения
+
+- **Ошибка `020500101f` в Mir Pay на часах:** возникает при отсутствии PIN-кода на часах, отключённых системных пакетах (`com.android.packageinstaller` / `com.huawei.hwid`), VPN или сбитом времени. Установщик автоматически включает нужные службы обратно.
+- **Mir Pay вылетает при добавлении карты на Huawei Watch 3/4:** нужно запретить Mir Pay доступ к камере и вводить карту вручную (установщик делает `pm revoke` и `appops deny` для камеры автоматически).
+- **Безопасность:** M-Кошелёк не запрашивает реквизиты карт и не перехватывает платежи; все карты хранятся исключительно в официальном немодифицированном Mir Pay от АО «НСПК».
