@@ -258,7 +258,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.3.0</span></div>
+      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.4.0</span></div>
       <h1>Удобная оплата часами через <span class="nw">Mir&nbsp;Pay</span> — без&nbsp;Bugjaeger и&nbsp;сложных команд</h1>
       <p class="lead">
         <strong>M-Кошелёк</strong> делает повседневную оплату на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> по-настоящему удобной, а&nbsp;единый установщик за&nbsp;пару минут настроит всё автоматически — и&nbsp;для&nbsp;Huawei, и&nbsp;для&nbsp;<span class="nw">Wear&nbsp;OS</span>.
@@ -423,8 +423,8 @@
           <div class="mw-row hl"><span>Отладка по Wi-Fi</span><span class="mw-toggle"></span></div>
           <div class="mw-ip">192.168.1.42:5555</div>
         </div>
-        <h3>Включите отладку и запишите IP</h3>
-        <p>Откройте <strong>Настройки → Для разработчиков</strong> и включите <strong>Отладку по HDC</strong> и <strong>Отладку по Wi-Fi</strong>. Сразу под тумблером появится <code>IP:ПОРТ</code> — он понадобится на следующем шаге.</p>
+        <h3>Включите отладку по Wi-Fi</h3>
+        <p>Откройте <strong>Настройки → Для разработчиков</strong> и включите <strong>Отладку по HDC</strong> и <strong>Отладку по Wi-Fi</strong>. Сразу под тумблером появится <code>IP:ПОРТ</code> — его можно ввести вручную или найти часы автоматически кнопкой <strong>«🔍 Найти»</strong> в установщике.</p>
       </div>
     </div>
 
@@ -462,8 +462,8 @@
           <div class="mw-row hl"><span>Отладка по Wi-Fi</span><span class="mw-toggle"></span></div>
           <div class="mw-ip">192.168.1.42:37891</div>
         </div>
-        <h3>Включите отладку и запишите IP</h3>
-        <p>Включите <strong>Отладку по ADB</strong> и <strong>Беспроводную отладку (Wi-Fi)</strong> — прямо под переключателем появится <code>IP:ПОРТ</code> часов.</p>
+        <h3>Включите отладку по Wi-Fi</h3>
+        <p>Включите <strong>Отладку по ADB</strong> и <strong>Беспроводную отладку (Wi-Fi)</strong> — под переключателем появится <code>IP:ПОРТ</code>. Для <span class="nw">Wear&nbsp;OS</span> 2/3 сработает автопоиск <strong>«🔍 Найти»</strong>, для <span class="nw">Wear&nbsp;OS</span> 4/5 введите показанный порт.</p>
       </div>
     </div>
   </section>
@@ -493,7 +493,7 @@
     <!-- PC / Mac -->
     <div class="panel active" id="p-pc">
       <div class="callout">
-        <strong>Один файл без настройки ADB:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, введите IP часов и нажмите одну кнопку.
+        <strong>Один файл без настройки ADB и с автопоиском часов:</strong> скачайте установщик под вашу систему и запустите. В браузере откроется простая страница — выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажмите <strong>«🔍 Найти»</strong> (или введите IP вручную) и нажмите «Установить и настроить».
       </div>
       <div class="btns">
         <a class="btn primary" id="dlWin" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Windows (.exe)</a>
@@ -509,7 +509,10 @@
           <div class="ap-tab on">Huawei Watch 3 / 4 · M-Кошелёк + Mir Pay</div>
           <div class="ap-tab">Wear OS · Mir Pay для часов</div>
         </div>
-        <div class="ap-input">192.168.1.42:5555</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <div class="ap-input" style="flex:1;margin:0">192.168.1.42:5555</div>
+          <div class="ap-tab on" style="white-space:nowrap;display:flex;align-items:center">🔍 Найти</div>
+        </div>
         <div class="ap-btn">Установить и настроить</div>
       </div>
     </div>
@@ -517,7 +520,7 @@
     <!-- Android -->
     <div class="panel" id="p-android">
       <div class="callout">
-        <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон (41 КБ). Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, вводите IP часов и нажимаете одну кнопку.
+        <strong>Без ПК и без Bugjaeger:</strong> один лёгкий установщик на Android-смартфон с <strong>автопоиском часов в Wi-Fi</strong>. Внутри выбираете <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>, нажимаете <strong>«🔍 Найти»</strong> (или вводите IP) и жмёте «Установить и настроить».
       </div>
       <div class="btns">
         <a class="btn primary" id="dlAndroidInstaller" href="https://github.com/ortailss/mir-wallet-hw3/releases/latest">⬇ Скачать MirPayWatchInstaller.apk</a>
@@ -526,14 +529,14 @@
       <ol class="steps-list">
         <li>Установите <strong>MirPayWatchInstaller.apk</strong> на Android-смартфон.</li>
         <li>Вверху экрана выберите <strong><span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span></strong> или <strong><span class="nw">Wear&nbsp;OS</span></strong>.</li>
-        <li>Введите <code>IP:ПОРТ</code> часов и нажмите <strong>«Установить и настроить»</strong>.</li>
+        <li>Нажмите <strong>«🔍 Найти»</strong> (часы найдутся в Wi-Fi за секунду) или введите <code>IP:ПОРТ</code> вручную и нажмите <strong>«Установить и настроить»</strong>.</li>
       </ol>
     </div>
 
     <!-- iPhone -->
     <div class="panel" id="p-iphone">
       <div class="callout">
-        <strong>Прямо с iPhone без компьютера:</strong> один общий скрипт — при запуске он сам спросит <code>1</code> (<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span>) или <code>2</code> (<span class="nw">Wear&nbsp;OS</span>) и всё установит по Wi-Fi (подходит и домашний Wi-Fi, и режим модема с самого iPhone).
+        <strong>Прямо с iPhone без компьютера:</strong> один общий скрипт с <strong>автопоиском часов</strong> — при запуске он спросит <code>1</code> (<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span>) или <code>2</code> (<span class="nw">Wear&nbsp;OS</span>), а на запросе IP можно просто нажать <strong>Enter</strong>, чтобы скрипт сам нашёл часы в Wi-Fi (или точке доступа iPhone).
       </div>
       <ol class="steps-list">
         <li>Установите бесплатное приложение <strong>a-Shell</strong> из App Store:

@@ -50,8 +50,12 @@
       </button>
     </div>
 
-    <label class="field" for="addr">IP-адрес и порт часов (отладка по Wi-Fi)</label>
-    <input id="addr" type="text" placeholder="192.168.1.42:5555" autocomplete="off"/>
+    <label class="field" for="addr">IP-адрес и порт часов (или нажмите «Найти»)</label>
+    <div style="display:flex;gap:8px">
+      <input id="addr" type="text" placeholder="192.168.1.42:5555" autocomplete="off" style="flex:1"/>
+      <button class="secondary" id="btnScan" onclick="scanWatches()" style="white-space:nowrap">🔍 Найти</button>
+    </div>
+    <div id="foundRow" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
 
     <div id="opts-huawei" class="checks">
       <label class="chk"><input type="checkbox" id="hwWallet" checked/> Установить M-Кошелёк (последний релиз с GitHub)</label>
@@ -87,6 +91,42 @@ function setMode(m) {
   document.getElementById('opts-huawei').classList.toggle('hidden', m !== 'huawei');
   document.getElementById('opts-wearos').classList.toggle('hidden', m !== 'wearos');
   document.getElementById('addr').placeholder = m === 'huawei' ? '192.168.1.42:5555' : '192.168.1.42:37891';
+}
+
+async function scanWatches() {
+  const btn = document.getElementById('btnScan');
+  const row = document.getElementById('foundRow');
+  btn.disabled = true;
+  btn.textContent = 'Поиск...';
+  row.innerHTML = '';
+  document.getElementById('log').textContent = 'Ищем часы с включённой «Отладкой по Wi-Fi» в локальной сети...';
+  try {
+    const r = await fetch('/api/scan');
+    const data = await r.json();
+    const list = data.found || [];
+    if (list.length === 0) {
+      document.getElementById('log').textContent = 'Часы не найдены. Убедитесь, что «Отладка по Wi-Fi» включена и часы в той же сети, или введите IP вручную.';
+    } else {
+      document.getElementById('addr').value = list[0];
+      document.getElementById('log').textContent = '✓ Найдены устройства: ' + list.join(', ') + '\nАдрес подставлен — нажмите «Установить и настроить».';
+      if (list.length > 1) {
+        list.forEach(a => {
+          const b = document.createElement('button');
+          b.className = 'secondary';
+          b.style.padding = '6px 10px';
+          b.style.fontSize = '12px';
+          b.textContent = a;
+          b.onclick = () => { document.getElementById('addr').value = a; };
+          row.appendChild(b);
+        });
+      }
+    }
+  } catch (e) {
+    document.getElementById('log').textContent = 'Ошибка поиска: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔍 Найти';
+  }
 }
 
 async function startInstall() {

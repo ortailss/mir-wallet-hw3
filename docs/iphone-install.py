@@ -4,6 +4,7 @@ Mir Pay Watch Installer for iPhone (a-Shell) / Python 3.
 Zero-ADB pure Python Wi-Fi ADB installer for Huawei Watch 3/4 and Wear OS.
 """
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import socket
@@ -250,15 +251,61 @@ def install_apk(adb: ADB, label: str, url: str, remote: str, huawei_workaround: 
     print(f"✓ {label} установлен!")
 
 
+def auto_discover_adb():
+    print("Ищу часы с включённой «Отладкой по Wi-Fi» в локальной сети...")
+    prefixes = set()
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        parts = ip.split(".")
+        if len(parts) == 4:
+            prefixes.add(".".join(parts[:3]))
+    except Exception:
+        pass
+    if not prefixes:
+        prefixes.update(["192.168.1", "192.168.0", "172.20.10"])
+
+    found = []
+
+    def probe(target_ip):
+        try:
+            with socket.create_connection((target_ip, 5555), timeout=0.35):
+                return f"{target_ip}:5555"
+        except Exception:
+            return None
+
+    targets = [f"{p}.{i}" for p in prefixes for i in range(1, 255)]
+    with ThreadPoolExecutor(max_workers=64) as ex:
+        for res in ex.map(probe, targets):
+            if res:
+                found.append(res)
+    return found
+
+
 def main():
     print("=== Mir Pay Watch Installer (iPhone / Python) ===")
     print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
     print("2) Wear OS (Samsung, Xiaomi, OnePlus, Pixel)")
     choice = input("Выберите режим [1]: ").strip() or "1"
-    addr = input("Введите IP:ПОРТ часов (например 192.168.1.42:5555): ").strip()
+    addr = input("Введите IP:ПОРТ часов (или просто Enter для автопоиска): ").strip()
     if not addr:
-        print("IP не указан.")
-        return
+        found = auto_discover_adb()
+        if not found:
+            print("Часы не найдены автоматически. Проверьте Wi-Fi отладку и введите IP вручную.")
+            addr = input("IP:ПОРТ часов: ").strip()
+            if not addr:
+                return
+        elif len(found) == 1:
+            addr = found[0]
+            print(f"✓ Найдены часы: {addr}")
+        else:
+            print("Найдены устройства:")
+            for idx, item in enumerate(found, 1):
+                print(f"  {idx}) {item}")
+            pick = input("Выберите номер [1]: ").strip() or "1"
+            addr = found[int(pick) - 1]
 
     print(f"Подключение к {addr}...")
     adb = ADB(addr)

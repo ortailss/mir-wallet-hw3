@@ -26,11 +26,25 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.Enumeration;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public final class MainActivity extends Activity {
     private static final String GITHUB_LATEST_URL =
@@ -45,10 +59,12 @@ public final class MainActivity extends Activity {
 
     private boolean wearMode = false;
     private boolean running = false;
+    private boolean scanning = false;
 
     private TextView tabHuawei;
     private TextView tabWear;
     private EditText addrInput;
+    private TextView btnScan;
     private LinearLayout optsHuawei;
     private LinearLayout optsWear;
     private CheckBox chkWallet;
@@ -107,7 +123,7 @@ public final class MainActivity extends Activity {
 
         // IP input
         TextView ipLbl = new TextView(this);
-        ipLbl.setText("IP-адрес и порт часов (Отладка по Wi-Fi):");
+        ipLbl.setText("IP-адрес часов (или нажмите «Найти»):");
         ipLbl.setTextColor(0xFF8A99AD);
         ipLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         LinearLayout.LayoutParams lblLp = matchWrap();
@@ -115,6 +131,10 @@ public final class MainActivity extends Activity {
         lblLp.bottomMargin = dp(6);
         ipLbl.setLayoutParams(lblLp);
         root.addView(ipLbl);
+
+        LinearLayout ipRow = new LinearLayout(this);
+        ipRow.setOrientation(LinearLayout.HORIZONTAL);
+        ipRow.setGravity(Gravity.CENTER_VERTICAL);
 
         addrInput = new EditText(this);
         addrInput.setHint("192.168.1.42:5555");
@@ -126,7 +146,21 @@ public final class MainActivity extends Activity {
         addrInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         addrInput.setBackground(roundRect(0xFF141A22, 0xFF232D3B, 10));
         addrInput.setText(sp.getString("last_addr", ""));
-        root.addView(addrInput);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        inLp.rightMargin = dp(8);
+        ipRow.addView(addrInput, inLp);
+
+        btnScan = new TextView(this);
+        btnScan.setText("🔍 Найти");
+        btnScan.setTextColor(Color.WHITE);
+        btnScan.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btnScan.setTypeface(Typeface.DEFAULT_BOLD);
+        btnScan.setGravity(Gravity.CENTER);
+        btnScan.setPadding(dp(14), dp(12), dp(14), dp(12));
+        btnScan.setBackground(roundRect(0xFF141D2B, 0xFF2C3B52, 10));
+        btnScan.setOnClickListener(v -> scanWatches());
+        ipRow.addView(btnScan);
+        root.addView(ipRow);
 
         // Huawei options
         optsHuawei = new LinearLayout(this);
@@ -196,6 +230,82 @@ public final class MainActivity extends Activity {
         optsHuawei.setVisibility(wear ? View.GONE : View.VISIBLE);
         optsWear.setVisibility(wear ? View.VISIBLE : View.GONE);
         addrInput.setHint(wear ? "192.168.1.42:37891" : "192.168.1.42:5555");
+    }
+
+    private void scanWatches() {
+        if (scanning || running) return;
+        scanning = true;
+        btnScan.setText("Поиск...");
+        btnScan.setAlpha(0.6f);
+        appendLog("Ищем часы с «Отладкой по Wi-Fi» в локальной сети...");
+
+        new Thread(() -> {
+            List<String> found = Collections.synchronizedList(new ArrayList<>());
+            try {
+                Set<String> prefixes = getLocalSubnets();
+                if (prefixes.isEmpty()) {
+                    appendLog("Не найдена активная Wi-Fi / точка доступа сеть.");
+                } else {
+                    ExecutorService pool = Executors.newFixedThreadPool(48);
+                    for (String pfx : prefixes) {
+                        for (int i = 1; i <= 254; i++) {
+                            final String ip = pfx + "." + i;
+                            pool.execute(() -> {
+                                try (Socket s = new Socket()) {
+                                    s.connect(new InetSocketAddress(ip, 5555), 350);
+                                    found.add(ip + ":5555");
+                                } catch (Throwable ignored) {
+                                }
+                            });
+                        }
+                    }
+                    pool.shutdown();
+                    pool.awaitTermination(8, TimeUnit.SECONDS);
+                }
+            } catch (Throwable t) {
+                appendLog("Ошибка поиска: " + t.getMessage());
+            }
+
+            main.post(() -> {
+                scanning = false;
+                btnScan.setText("🔍 Найти");
+                btnScan.setAlpha(1f);
+                if (found.isEmpty()) {
+                    appendLog("Часы не найдены. Проверьте, что включена «Отладка по Wi-Fi» и часы в одной сети, или введите IP вручную.");
+                } else {
+                    String first = found.get(0);
+                    addrInput.setText(first);
+                    sp.edit().putString("last_addr", first).apply();
+                    appendLog("✓ Найдены часы: " + found + ". Адрес подставлен!");
+                }
+            });
+        }).start();
+    }
+
+    private Set<String> getLocalSubnets() {
+        Set<String> wlanPrefixes = new LinkedHashSet<>();
+        Set<String> otherPrefixes = new LinkedHashSet<>();
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                NetworkInterface ni = ifaces.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                String name = ni.getName() != null ? ni.getName().toLowerCase(Locale.US) : "";
+                boolean isWifiOrAp = name.startsWith("wlan") || name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap");
+                Enumeration<InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress a = addrs.nextElement();
+                    if (a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress()) {
+                        byte[] b = a.getAddress();
+                        String pfx = (b[0] & 0xff) + "." + (b[1] & 0xff) + "." + (b[2] & 0xff);
+                        if (isWifiOrAp) wlanPrefixes.add(pfx);
+                        else if (!name.startsWith("rmnet") && !name.startsWith("ccmni")) otherPrefixes.add(pfx);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return !wlanPrefixes.isEmpty() ? wlanPrefixes : otherPrefixes;
     }
 
     private void startInstall() {

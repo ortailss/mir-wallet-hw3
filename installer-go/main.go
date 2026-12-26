@@ -76,6 +76,11 @@ func main() {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = io.WriteString(w, uiHTML)
 	})
+	mux.HandleFunc("/api/scan", func(w http.ResponseWriter, r *http.Request) {
+		found := scanLocalADB()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"found": found})
+	})
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		state.mu.Lock()
 		resp := map[string]any{
@@ -341,6 +346,86 @@ func downloadBytes(url string, progressFn func(int)) ([]byte, error) {
 		}
 	}
 	return out, nil
+}
+
+func scanLocalADB() []string {
+	prefixes := localSubnets()
+	if len(prefixes) == 0 {
+		return []string{}
+	}
+	var (
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		sem   = make(chan struct{}, 64)
+		seen  = map[string]bool{}
+		found []string
+	)
+	for _, pfx := range prefixes {
+		for host := 1; host <= 254; host++ {
+			ip := fmt.Sprintf("%s.%d", pfx, host)
+			if seen[ip] {
+				continue
+			}
+			seen[ip] = true
+			wg.Add(1)
+			go func(target string) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				addr := target + ":5555"
+				c, err := net.DialTimeout("tcp", addr, 350*time.Millisecond)
+				if err == nil {
+					_ = c.Close()
+					mu.Lock()
+					found = append(found, addr)
+					mu.Unlock()
+				}
+			}(ip)
+		}
+	}
+	wg.Wait()
+	if found == nil {
+		return []string{}
+	}
+	return found
+}
+
+func localSubnets() []string {
+	seen := map[string]bool{}
+	var out []string
+	addIP := func(ip net.IP) {
+		v4 := ip.To4()
+		if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() {
+			return
+		}
+		pfx := fmt.Sprintf("%d.%d.%d", v4[0], v4[1], v4[2])
+		if !seen[pfx] {
+			seen[pfx] = true
+			out = append(out, pfx)
+		}
+	}
+	if ifaces, err := net.Interfaces(); err == nil {
+		for _, iface := range ifaces {
+			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			if addrs, err := iface.Addrs(); err == nil {
+				for _, a := range addrs {
+					if ipNet, ok := a.(*net.IPNet); ok {
+						addIP(ipNet.IP)
+					}
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		if lan := localIP(); lan != "" {
+			if ip := net.ParseIP(lan); ip != nil {
+				addIP(ip)
+			}
+		}
+	}
+	return out
 }
 
 func localIP() string {
