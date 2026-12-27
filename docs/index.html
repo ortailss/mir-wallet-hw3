@@ -5,25 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'"/>
-<title>M-Кошелёк — Mir Pay (Мир Пэй) на Huawei Watch 3 / 4 и Wear OS</title>
+<title>M-Кошелёк 2.0 — Mir Pay и скидочные карты на Huawei Watch 3 / 4 и Wear OS</title>
 <link rel="icon" type="image/png" href="icon.png"/>
 <link rel="apple-touch-icon" href="icon.png"/>
-<meta name="description" content="Как установить и удобно платить Mir Pay (Мир Пэй) на Huawei Watch 3, 3 Pro, 4, 4 Pro (работает даже с iPhone!) и Wear OS без Bugjaeger. Единый установщик с автопоиском часов для ПК, Android и iPhone."/>
-<meta name="keywords" content="Mir Pay, Мир Пэй, Huawei Watch 3, Huawei Watch 4, Huawei Watch 3 Pro, Huawei Watch 4 Pro, оплата часами, Wear OS, TicWatch Pro 3, Fossil Gen 6, Samsung Galaxy Watch, iPhone, HarmonyOS, без Bugjaeger, M-Кошелёк"/>
+<meta name="description" content="Полноценный кошелёк на Huawei Watch 3, 3 Pro, 4, 4 Pro (работает с iPhone и Android) и Wear OS: бесконтактная оплата Mir Pay + офлайн скидочные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и 30+ сетей) с одной кнопки без телефона."/>
+<meta name="keywords" content="Mir Pay, Мир Пэй, скидочные карты на часах, бонусные карты Huawei Watch, Huawei Watch 3, Huawei Watch 4, оплата часами, Пятёрочка на часах, Магнит на часах, Wear OS, TicWatch Pro 3, Fossil Gen 6, iPhone, HarmonyOS, без Bugjaeger, M-Кошелёк"/>
 <link rel="canonical" href="https://ortailss.github.io/mir-wallet-hw3/"/>
 <meta name="robots" content="index,follow,max-image-preview:large"/>
 <meta property="og:type" content="website"/>
 <meta property="og:locale" content="ru_RU"/>
 <meta property="og:site_name" content="M-Кошелёк"/>
 <meta property="og:url" content="https://ortailss.github.io/mir-wallet-hw3/"/>
-<meta property="og:title" content="M-Кошелёк — удобная оплата Mir Pay на Huawei Watch 3 / 4 и Wear OS"/>
-<meta property="og:description" content="Бесконтактная оплата часами Huawei Watch 3/4 (в связке с iPhone и Android) и 1-клик установщик для Huawei и Wear OS без Bugjaeger."/>
+<meta property="og:title" content="M-Кошелёк 2.0 — Mir Pay и скидочные карты на Huawei Watch 3 / 4 и Wear OS"/>
+<meta property="og:description" content="Оплата Mir Pay и 30+ скидочных карт (Пятёрочка, Магнит, ВкусВилл, Лента) прямо на часах без телефона. Работает с iPhone и Android, установка в 1 клик."/>
 <meta property="og:image" content="https://ortailss.github.io/mir-wallet-hw3/og-preview.png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="M-Кошелёк — Mir Pay на Huawei Watch 3 / 4 и Wear OS"/>
-<meta name="twitter:description" content="Оплата часами по Mir Pay с одной кнопки. Работает с iPhone и Android. Единый установщик с автопоиском часов в Wi-Fi."/>
+<meta name="twitter:title" content="M-Кошелёк 2.0 — Mir Pay + скидочные карты на часах"/>
+<meta name="twitter:description" content="Выходите в магазин без телефона: бесконтактная оплата Mir Pay и офлайн скидочные карты с одной кнопки часов. Работает с iPhone и Android."/>
 <meta name="twitter:image" content="https://ortailss.github.io/mir-wallet-hw3/og-preview.png"/>
 <script type="application/ld+json">
 {
@@ -35,12 +35,12 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "1.6.1",
+      "softwareVersion": "2.0.0",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "RUB" },
-      "description": "Открытое приложение-компаньон для удобной бесконтактной оплаты через официальный Mir Pay на часах Huawei Watch 3, 3 Pro, 4, 4 Pro (в том числе в связке с iPhone) и единый 1-клик установщик для Huawei Watch и Wear OS."
+      "description": "Открытый кошелёк для умных часов Huawei Watch 3, 3 Pro, 4, 4 Pro (работает с iPhone и Android): удобная бесконтактная оплата через официальный Mir Pay, встроенный офлайн-кошелёк скидочных и бонусных карт (Code 128, EAN-13, EAN-8, QR) с добавлением по QR-коду с телефона, 14 дизайнов банковских карт и единый 1-клик установщик для Huawei и Wear OS."
     },
     {
       "@type": "HowTo",
@@ -212,7 +212,15 @@
   .w-cbtn{width:34px;height:34px;border-radius:50%;background:#181d25;border:1px solid rgba(255,255,255,.16);display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
   .w-cbtn.mir{font-size:10px;color:var(--w-accent,#8ab4f8)}
   .w-timer{font-size:18px;font-weight:800;color:#fff;min-width:38px;text-align:center}
-  .w-hint{position:relative;z-index:2;font-size:9px;color:rgba(255,255,255,.5);margin-top:-6px}
+  .w-hint{position:relative;z-index:2;font-size:9px;color:rgba(46,229,140,.85);font-weight:700;margin-top:-6px}
+  .watch-screen.loyalty-mode{background:#fff;justify-content:center;gap:8px;padding:22px 14px}
+  .w-lbadge{background:#e30613;color:#fff;font-size:11px;font-weight:800;padding:3px 12px;border-radius:999px}
+  .w-lbars{width:206px;height:78px;background:#fff;display:flex;align-items:center;justify-content:center}
+  .w-lnum{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:800;color:#111;letter-spacing:.03em}
+  .w-lhint{font-size:9.5px;color:#66707f}
+  .mode-switch{display:inline-flex;background:#121822;border:1px solid var(--line2);border-radius:999px;padding:3px;gap:4px}
+  .mode-switch button{border:none;background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+  .mode-switch button.active{background:var(--accent);color:#042012}
   .swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:330px}
   .sw{
     border:1px solid var(--line2);background:#121822;color:var(--muted);
@@ -351,6 +359,7 @@
   <nav class="nav">
     <a class="brand" href="#"><img class="brand-icon" src="icon.png" alt="M-Кошелёк" width="32" height="32"/> M-Кошелёк</a>
     <div class="nav-links">
+      <a class="hide-sm" href="#loyalty">Скидочные карты</a>
       <a class="hide-sm" href="#compat">Совместимость</a>
       <a class="hide-sm" href="#prep">Инструкция</a>
       <a href="#install">Установить</a>
@@ -362,22 +371,23 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Актуальный релиз v1.6.1</span></div>
-      <h1>Удобная оплата часами через <span class="nw">Mir&nbsp;Pay</span> — без&nbsp;Bugjaeger и&nbsp;сложных команд</h1>
+      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.0.0 · Скидочные карты</span></div>
+      <h1>Полноценный кошелёк на часах: <span class="nw">Mir&nbsp;Pay</span> + скидочные карты</h1>
       <p class="lead">
-        <strong>M-Кошелёк</strong> делает повседневную оплату на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> по-настоящему удобной, а&nbsp;единый установщик за&nbsp;пару минут настроит всё автоматически — и&nbsp;для&nbsp;Huawei, и&nbsp;для&nbsp;<span class="nw">Wear&nbsp;OS</span>.
+        Выходите в&nbsp;магазин или&nbsp;на&nbsp;пробежку без&nbsp;телефона: <strong>M-Кошелёк&nbsp;2.0</strong> объединяет оплату <span class="nw">Mir&nbsp;Pay</span> и&nbsp;ваши бонусные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и&nbsp;ещё 25+ сетей) на&nbsp;<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> — с&nbsp;установкой за&nbsp;2&nbsp;минуты без&nbsp;Bugjaeger.
       </p>
       <div class="iphone-note">
-        <strong>Работает и с&nbsp;iPhone, и с&nbsp;Android:</strong> на <span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> оплата через <span class="nw">Mir&nbsp;Pay</span> работает полностью автономно прямо на часах — даже если ваш основной смартфон это iPhone.
+        <strong>Работает и с&nbsp;iPhone, и с&nbsp;Android:</strong> и&nbsp;оплата <span class="nw">Mir&nbsp;Pay</span>, и&nbsp;скидочные карты живут прямо на&nbsp;часах полностью автономно — даже если ваш основной смартфон это iPhone.
       </div>
       <div class="cta-row">
         <a class="btn primary" href="#install">Установить за 2 минуты</a>
-        <a class="btn secondary" href="#prep">Пошаговая инструкция</a>
+        <a class="btn secondary" href="#loyalty">Как работают скидочные карты</a>
       </div>
       <div class="trust">
         <span><b>✓</b> Официальный <span class="nw">Mir&nbsp;Pay</span> от НСПК</span>
-        <span><b>✓</b> Открытый код на GitHub</span>
+        <span><b>✓</b> Скидочные карты 100% офлайн</span>
         <span><b>✓</b> Установка с ПК, Android и iPhone</span>
+        <span><b>✓</b> Открытый код и проверка подписей</span>
       </div>
     </div>
 
@@ -385,7 +395,7 @@
       <div class="watch-body" id="watchMock">
         <div class="watch-crown"></div>
         <div class="watch-btn-low"></div>
-        <div class="watch-screen">
+        <div class="watch-screen" id="watchPayScreen">
           <div class="watch-glow"></div>
           <div class="watch-ring"></div>
           <div class="watch-ring-fill"></div>
@@ -411,10 +421,40 @@
             <div class="w-timer">45с</div>
             <div class="w-cbtn mir">MIR</div>
           </div>
-          <div class="w-hint">к терминалу</div>
+          <div class="w-hint">▲ карты (3)</div>
+        </div>
+
+        <div class="watch-screen loyalty-mode hidden" id="watchLoyaltyScreen">
+          <div class="w-lbadge">Пятёрочка</div>
+          <div class="w-lbars">
+            <svg viewBox="0 0 180 68" width="198" height="74" aria-label="Пример штрихкода Code 128">
+              <rect width="180" height="68" fill="#fff"/>
+              <g fill="#000">
+                <rect x="8" y="4" width="3" height="60"/><rect x="13" y="4" width="1.5" height="60"/><rect x="17" y="4" width="4.5" height="60"/>
+                <rect x="24" y="4" width="1.5" height="60"/><rect x="28" y="4" width="3" height="60"/><rect x="33" y="4" width="3" height="60"/>
+                <rect x="39" y="4" width="1.5" height="60"/><rect x="43" y="4" width="4.5" height="60"/><rect x="50" y="4" width="1.5" height="60"/>
+                <rect x="54" y="4" width="3" height="60"/><rect x="60" y="4" width="4.5" height="60"/><rect x="67" y="4" width="1.5" height="60"/>
+                <rect x="71" y="4" width="3" height="60"/><rect x="76" y="4" width="1.5" height="60"/><rect x="80" y="4" width="4.5" height="60"/>
+                <rect x="88" y="4" width="3" height="60"/><rect x="93" y="4" width="1.5" height="60"/><rect x="97" y="4" width="3" height="60"/>
+                <rect x="103" y="4" width="4.5" height="60"/><rect x="110" y="4" width="1.5" height="60"/><rect x="114" y="4" width="3" height="60"/>
+                <rect x="120" y="4" width="1.5" height="60"/><rect x="124" y="4" width="4.5" height="60"/><rect x="131" y="4" width="3" height="60"/>
+                <rect x="137" y="4" width="1.5" height="60"/><rect x="141" y="4" width="3" height="60"/><rect x="147" y="4" width="4.5" height="60"/>
+                <rect x="154" y="4" width="1.5" height="60"/><rect x="158" y="4" width="3" height="60"/><rect x="164" y="4" width="4.5" height="60"/>
+                <rect x="170" y="4" width="2.5" height="60"/>
+              </g>
+            </svg>
+          </div>
+          <div class="w-lnum">7789 7771 3598 0949</div>
+          <div class="w-lhint">тап — к оплате NFC</div>
         </div>
       </div>
-      <div class="swatches" aria-label="Примерка дизайна карты">
+
+      <div class="mode-switch" aria-label="Режим превью часов">
+        <button class="active" id="pm-pay" onclick="setWatchPreview('pay')">💳 Оплата NFC</button>
+        <button id="pm-loy" onclick="setWatchPreview('loyalty')">🏷 Скидочная карта</button>
+      </div>
+
+      <div class="swatches" id="cardSwatches" aria-label="Примерка дизайна карты">
         <button class="sw active" onclick="setCard(0,this)">МИР</button>
         <button class="sw" onclick="setCard(1,this)">Сбер</button>
         <button class="sw" onclick="setCard(2,this)">Т-Банк</button>
@@ -430,19 +470,24 @@
   <!-- FEATURES -->
   <section id="how">
     <div class="sec-head">
-      <h2>Чем M-Кошелёк удобнее обычного <span class="nw">Mir&nbsp;Pay</span> на часах</h2>
-      <p>Официальный <span class="nw">Mir&nbsp;Pay</span> тихо работает в фоне и отвечает за безопасность платежей, а вы на кассе видите аккуратный экран часов.</p>
+      <h2>Всё для кассы на одном запястье</h2>
+      <p>Больше не нужно доставать телефон на кассе — ни чтобы показать карту магазина, ни чтобы оплатить покупку.</p>
     </div>
-    <div class="grid4">
+    <div class="grid3">
       <div class="feat">
         <div class="feat-ico">⚡</div>
         <h3>Оплата с одной кнопки</h3>
         <p>Назначьте M-Кошелёк на нижнюю кнопку часов. Экран не гаснет во время оплаты, сам повышает яркость и закрывается по таймеру.</p>
       </div>
       <div class="feat">
-        <div class="feat-ico">📐</div>
-        <h3>Авто-DPI прямо с часов</h3>
-        <p>Больше не нужно менять масштаб через ПК: кнопка <strong>MIR</strong> сама включает удобный DPI, а для привязки карт есть режим 160 DPI и возврат в 1 касание.</p>
+        <div class="feat-ico">🏷</div>
+        <h3>Скидочные карты офлайн</h3>
+        <p><strong>Новое в 2.0:</strong> свайп вверх с экрана оплаты открывает ваши карты магазинов (<code>Code 128</code>, <code>EAN-13</code>, <code>EAN-8</code>, <code>QR</code>) на 100% яркости. Один тап по коду — и вы снова на экране <strong>NFC ГОТОВ</strong>.</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">📷</div>
+        <h3>Добавление карт по QR за 10 с</h3>
+        <p>Часы поднимают локальную веб-страницу — наведите камеру iPhone или Android. Внутри <strong>30 сетей РФ с подсказками</strong>, умная защита от протухающих динамических QR, фото-скан и бэкап в JSON.</p>
       </div>
       <div class="feat">
         <div class="feat-ico">🎨</div>
@@ -450,9 +495,64 @@
         <p>Нейтральный графитовый МИР по умолчанию плюс Сбер, Т-Банк, ВТБ, Альфа, ГПБ, Ozon, Яндекс Пэй, Халва, ПСБ, Райф, МТС, Почта Банк и жёлтая карта Altyn Wallet.</p>
       </div>
       <div class="feat">
+        <div class="feat-ico">📐</div>
+        <h3>Авто-DPI прямо с часов</h3>
+        <p>Больше не нужно менять масштаб через ПК: кнопка <strong>MIR</strong> сама включает рабочий DPI, а для привязки карт есть режим 160 DPI и возврат в 1 касание.</p>
+      </div>
+      <div class="feat">
         <div class="feat-ico">🔄</div>
-        <h3>Обновления без ПК</h3>
-        <p>Свежий официальный <span class="nw">Mir&nbsp;Pay</span> и новые версии M-Кошелька проверяются и устанавливаются прямо с часов.</p>
+        <h3>Обновления без ПК с проверкой подписи</h3>
+        <p>Свежий официальный <span class="nw">Mir&nbsp;Pay</span> и новые версии M-Кошелька проверяются по SHA-256 сертификату и устанавливаются прямо с часов.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOYALTY SHOWCASE -->
+  <section id="loyalty">
+    <div class="sec-head">
+      <h2>Скидка + оплата за 3 секунды без телефона</h2>
+      <p>Пятёрочка, Магнит, Перекрёсток, Лента, ВкусВилл, Дикси, К&amp;Б, Fix Price, Спортмастер, Золотое Яблоко, аптеки и АЗС — всё хранится локально на часах без облаков и подписок.</p>
+    </div>
+    <div class="grid3">
+      <div class="step-card">
+        <div class="step-num">1 · Свайп вверх на кассе</div>
+        <div class="mini-watch">
+          <div class="mw-title">Скидочные карты</div>
+          <div class="mw-row" style="background:#b80f18;color:#fff;font-weight:700;justify-content:center"><span>Пятёрочка</span></div>
+          <div class="mw-row" style="background:#1c8a3e;color:#fff;font-weight:700;justify-content:center"><span>ВкусВилл</span></div>
+          <div class="mw-row" style="background:#003c96;color:#fff;font-weight:700;justify-content:center"><span>Лента</span></div>
+        </div>
+        <h3>Крупные плитки магазинов</h3>
+        <p>Свайпните вверх прямо с экрана оплаты — откроются яркие плитки ваших карт. Попадать пальцем удобно даже на ходу.</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">2 · Сканер → тап → оплата</div>
+        <div class="mini-watch" style="background:#fff;border-color:#d0dae6">
+          <div style="background:#e30613;color:#fff;font-size:9px;font-weight:800;padding:2px 9px;border-radius:99px">Пятёрочка</div>
+          <div style="width:128px;height:44px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px,#000 4px 7px,#fff 7px 9px,#000 9px 10px,#fff 10px 13px)"></div>
+          <div style="font-family:ui-monospace,monospace;font-size:9.5px;font-weight:800;color:#111">7789 7771 3598 0949</div>
+          <div style="font-size:8px;color:#66707f">тап — к оплате NFC</div>
+        </div>
+        <h3>100% яркость + возврат в 1 тап</h3>
+        <p>Векторный штрихкод с широкими полосами (Code 128 C) и крупные цифры снизу. Пикнули → тапнули по экрану → сразу <strong>NFC ГОТОВ</strong>!</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-num">3 · Добавление по QR с телефона</div>
+        <div class="mini-watch">
+          <div class="mw-title">Сканируйте телефоном</div>
+          <div style="width:68px;height:68px;background:#fff;border-radius:8px;padding:6px;display:grid;grid-template-columns:repeat(5,1fr);gap:2px">
+            <span style="background:#000"></span><span style="background:#000"></span><span></span><span style="background:#000"></span><span style="background:#000"></span>
+            <span style="background:#000"></span><span></span><span style="background:#000"></span><span></span><span style="background:#000"></span>
+            <span></span><span style="background:#000"></span><span style="background:#000"></span><span style="background:#000"></span><span></span>
+            <span style="background:#000"></span><span></span><span style="background:#000"></span><span></span><span style="background:#000"></span>
+            <span style="background:#000"></span><span style="background:#000"></span><span></span><span style="background:#000"></span><span style="background:#000"></span>
+          </div>
+          <div class="mw-badge">Карт на часах: 5</div>
+        </div>
+        <h3>Без приложений-компаньонов</h3>
+        <p>Откройте QR на часах → наведите камеру iPhone или Android → выберите сеть из <strong>30 пресетов с подсказками</strong>, вставьте номер и сохраните.</p>
       </div>
     </div>
   </section>
@@ -670,7 +770,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u).read(),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('ac180323de0e4b593ae655425fa530d4fcdf8684c8d4432881ef13bea35225ef','https://github.com/ortailss/mir-wallet-hw3/releases/download/v1.6.1/iphone-install.py')"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u).read(),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('ac180323de0e4b593ae655425fa530d4fcdf8684c8d4432881ef13bea35225ef','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.0.0/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>
@@ -815,6 +915,11 @@
     </div>
 
     <details>
+      <summary>Почему скидочные карты в M-Кошельке не протухают? А как с Пятёрочкой и Магнитом?</summary>
+      <p>M-Кошелёк хранит <strong>постоянный номер вашей карты</strong> (не скриншот одноразового QR) и рисует на экране часов идеальный векторный штрихкод (<code>Code 128</code>, <code>EAN-13</code>, <code>EAN-8</code>) или статический <code>QR</code> на 100% яркости. В веб-редакторе для Пятёрочки/Перекрёстка (<code>7789...</code>), Магнита (<code>7005...</code>) и ещё 28 сетей есть пошаговые подсказки, где скопировать постоянный номер, а если случайно подсунуть динамический QR — редактор сам предупредит. Постоянный номер работает офлайн для скидок и начисления баллов (только списание баллов в некоторых сетях может потребовать СМС на кассе).</p>
+    </details>
+
+    <details>
       <summary>Это безопасно? Видит ли M-Кошелёк данные моей карты?</summary>
       <p>Нет. Ваши карты добавляются и хранятся исключительно внутри <strong>официального немодифицированного <span class="nw">Mir&nbsp;Pay</span> от НСПК</strong> (установщик скачивает его напрямую с официального сервера <code>vamprivet.ru/mirpay</code> с родной цифровой подписью). M-Кошелёк не запрашивает реквизиты, не перехватывает платежи и полностью открыт на GitHub — он лишь держит экран часов включённым во время оплаты и помогает управлять DPI и NFC.</p>
     </details>
@@ -867,6 +972,15 @@ const CARDS = [
   {title:'ЯНДЕКС', sub:'Пэй', c1:'#271c42', c2:'#110d1c', acc:'#9e6bff', glow:'rgba(123,66,246,.28)', stripe:'rgba(252,224,0,.92)', dark:false},
   {title:'ALTYN', sub:'Altyn Wallet', c1:'#ffd426', c2:'#e0a200', acc:'#ffd426', glow:'rgba(255,212,38,.26)', stripe:'rgba(24,24,27,.82)', dark:true}
 ];
+
+function setWatchPreview(mode) {
+  const isPay = mode === 'pay';
+  document.getElementById('watchPayScreen').classList.toggle('hidden', !isPay);
+  document.getElementById('watchLoyaltyScreen').classList.toggle('hidden', isPay);
+  document.getElementById('cardSwatches').classList.toggle('hidden', !isPay);
+  document.getElementById('pm-pay').classList.toggle('active', isPay);
+  document.getElementById('pm-loy').classList.toggle('active', !isPay);
+}
 
 function setCard(idx, btn) {
   const c = CARDS[idx];

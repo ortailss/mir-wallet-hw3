@@ -19,6 +19,7 @@ public final class WalletView extends View {
         void onSettingsTap();
         void onOpenMirPayTap();
         void onSwipeClose();
+        void onSwipeUpLoyalty();
     }
 
     private Listener listener;
@@ -34,6 +35,7 @@ public final class WalletView extends View {
     private float progress = 1f;
     private int secondsLeft = 45;
     private float pulsePhase = 0f;
+    private int loyaltyCardCount = 0;
 
     private final Paint bgGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -125,6 +127,11 @@ public final class WalletView extends View {
 
     public void setPulsePhase(float phase) {
         this.pulsePhase = phase;
+        invalidate();
+    }
+
+    public void setLoyaltyCardCount(int count) {
+        this.loyaltyCardCount = Math.max(0, count);
         invalidate();
     }
 
@@ -347,11 +354,16 @@ public final class WalletView extends View {
         Paint.FontMetrics tfm = textPaint.getFontMetrics();
         c.drawText(secondsLeft + "с", cx, bottomY - (tfm.ascent + tfm.descent) * 0.5f, textPaint);
 
-        // Hint under timer (positioned safely inside the circular bezel chord)
+        // Hint under timer (shows swipe-up cue when loyalty cards are saved)
         subTextPaint.setTextAlign(Paint.Align.CENTER);
         subTextPaint.setTextSize(size * 0.032f);
-        subTextPaint.setColor(0x88FFFFFF);
-        c.drawText("к терминалу", cx, cy + size * 0.408f, subTextPaint);
+        if (loyaltyCardCount > 0) {
+            subTextPaint.setColor(0xCC2EE58C);
+            c.drawText("\u25B2 карты (" + loyaltyCardCount + ")", cx, cy + size * 0.408f, subTextPaint);
+        } else {
+            subTextPaint.setColor(0x88FFFFFF);
+            c.drawText("к терминалу", cx, cy + size * 0.408f, subTextPaint);
+        }
     }
 
     @Override
@@ -373,7 +385,15 @@ public final class WalletView extends View {
                 listener.onSwipeClose();
                 return true;
             }
+            if (dy < -size * 0.18f && Math.abs(dx) < size * 0.24f) {
+                listener.onSwipeUpLoyalty();
+                return true;
+            }
             if (dx * dx + dy * dy > 36f * 36f) {
+                return true;
+            }
+            if (loyaltyCardCount > 0 && y > getHeight() * 0.80f && Math.abs(x - getWidth() * 0.5f) < size * 0.28f) {
+                listener.onSwipeUpLoyalty();
                 return true;
             }
             if (hitWithPadding(settingsRect, x, y, 16f)) {

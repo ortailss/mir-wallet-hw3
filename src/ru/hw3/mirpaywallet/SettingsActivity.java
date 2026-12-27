@@ -1,6 +1,7 @@
 package ru.hw3.mirpaywallet;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -26,6 +27,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
     private TextView autoResetBtn;
     private TextView timerBtn;
     private TextView themeBtn;
+    private TextView loyaltyBtn;
     private TextView vibBtn;
     private TextView brightBtn;
     private TextView mirUpdateBtn;
@@ -111,6 +113,11 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             refreshLabels();
         });
         root.addView(themeBtn);
+
+        // 5b. Loyalty / Discount cards (barcode & QR wallet)
+        loyaltyBtn = makePillButton("", 0xFF102B1F, 0xFF2EE58C, v ->
+                startActivity(new Intent(this, LoyaltyCardsActivity.class)));
+        root.addView(loyaltyBtn);
 
         // 6. Timer
         timerBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
@@ -279,6 +286,9 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         themeBtn.setTextColor(th.darkText ? 0xFF141518 : Color.WHITE);
         styleButtonBg(themeBtn, th.colorEnd, th.accentColor);
 
+        int loyaltyCnt = new LoyaltyStore(this).count();
+        loyaltyBtn.setText(loyaltyCnt > 0 ? ("Скидочные карты (" + loyaltyCnt + ")") : "Скидочные карты (+ QR)");
+
         timerBtn.setText("Таймер: " + prefs.getTimerSeconds() + " сек");
         vibBtn.setText("Вибрация: " + (prefs.isVibrateEnabled() ? "Вкл" : "Выкл"));
         brightBtn.setText("Яркость при оплате: " + (prefs.isBoostBrightness() ? "Макс" : "Авто"));
@@ -299,7 +309,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             selfUpdateBtn.setText(prog);
         } else {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "1.6.0") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "2.0.0") + ")");
         }
     }
 

@@ -1,0 +1,460 @@
+package ru.hw3.mirpaywallet;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.List;
+
+/**
+ * Watch UI for offline loyalty & discount cards:
+ * 1) Mode LIST: colorful large store tiles on pure AMOLED black + "+ Добавить по QR"
+ * 2) Mode CODE: full-screen high-contrast white barcode/QR at 100% brightness (tap -> instant return to NFC pay)
+ * 3) Mode QR_SYNC: temporary Wi-Fi web server QR code for adding/editing cards from iPhone or Android browser
+ */
+public final class LoyaltyCardsActivity extends Activity {
+    private static final int MODE_LIST = 0;
+    private static final int MODE_CODE = 1;
+    private static final int MODE_QR_SYNC = 2;
+
+    private LoyaltyStore store;
+    private LoyaltyWebServer webServer;
+    private Prefs prefs;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    private int mode = MODE_LIST;
+    private FrameLayout container;
+    private TextView syncCountView;
+    private Bitmap activeBitmap;
+    private float downX, downY;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        store = new LoyaltyStore(this);
+        prefs = new Prefs(this);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        container = new FrameLayout(this);
+        container.setBackgroundColor(Color.BLACK);
+        setContentView(container);
+
+        showListScreen();
+    }
+
+    @Override
+    protected void onStop() {
+        stopWebServer();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopWebServer();
+        recycleBitmap();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (mode == MODE_CODE || mode == MODE_QR_SYNC) {
+            stopWebServer();
+            showListScreen();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private void setBrightness(float level) {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = level;
+        getWindow().setAttributes(lp);
+    }
+
+    private void recycleBitmap() {
+        if (activeBitmap != null && !activeBitmap.isRecycled()) {
+            activeBitmap.recycle();
+        }
+        activeBitmap = null;
+    }
+
+    private void stopWebServer() {
+        if (webServer != null) {
+            webServer.stop();
+            webServer = null;
+        }
+        syncCountView = null;
+    }
+
+    private void showListScreen() {
+        mode = MODE_LIST;
+        stopWebServer();
+        recycleBitmap();
+        setBrightness(prefs.isBoostBrightness() ? 0.85f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
+
+        container.removeAllViews();
+        container.setBackgroundColor(Color.BLACK);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.BLACK);
+        scroll.setVerticalScrollBarEnabled(false);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        int screenMin = Math.min(getScreenW(), getScreenH());
+        int padH = Math.max(dp(20), (int) (screenMin * 0.10f));
+        int padV = Math.max(dp(42), (int) (screenMin * 0.18f));
+        root.setPadding(padH, padV, padH, padV);
+
+        TextView title = new TextView(this);
+        title.setText("Скидочные карты");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
+
+        List<LoyaltyStore.Card> cards = store.list();
+        if (cards.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("Пока нет скидочных карт.\nДобавьте их с телефона по QR-коду — и они будут работать без телефона и интернета.");
+            empty.setTextColor(0xFF96A8BF);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            empty.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams elp = matchWrap();
+            elp.topMargin = dp(12);
+            elp.bottomMargin = dp(12);
+            empty.setLayoutParams(elp);
+            root.addView(empty);
+        } else {
+            TextView hint = new TextView(this);
+            hint.setText("Нажмите на карту для сканера");
+            hint.setTextColor(0xFF8A99AD);
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            hint.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams hlp = matchWrap();
+            hlp.topMargin = dp(3);
+            hlp.bottomMargin = dp(8);
+            hint.setLayoutParams(hlp);
+            root.addView(hint);
+
+            for (LoyaltyStore.Card card : cards) {
+                TextView btn = makePill(
+                        card.name,
+                        card.bgColor,
+                        card.darkText ? 0xFF141518 : Color.WHITE,
+                        card.darkText ? 0x33000000 : 0x33FFFFFF,
+                        14,
+                        dp(13));
+                btn.setOnClickListener(v -> {
+                    vibrateShort(25);
+                    showCardCodeScreen(card);
+                });
+                root.addView(btn);
+            }
+        }
+
+        TextView addBtn = makePill("+ Добавить / Изменить (QR)", 0xFF102B1F, 0xFF2EE58C, 0x662EE58C, 12, dp(11));
+        LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) addBtn.getLayoutParams();
+        alp.topMargin = dp(12);
+        addBtn.setOnClickListener(v -> {
+            vibrateShort(25);
+            showQrSyncScreen();
+        });
+        root.addView(addBtn);
+
+        TextView backBtn = makePill("К оплате NFC", 0xFF1D222B, 0xFFDCE6F2, 0x26FFFFFF, 12, dp(10));
+        backBtn.setOnClickListener(v -> {
+            vibrateShort(20);
+            finish();
+        });
+        root.addView(backBtn);
+
+        scroll.addView(root);
+        container.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void showCardCodeScreen(LoyaltyStore.Card card) {
+        mode = MODE_CODE;
+        stopWebServer();
+        recycleBitmap();
+        // Maximum brightness on pure white for reliable POS optical scanning
+        setBrightness(1.0f);
+
+        container.removeAllViews();
+        container.setBackgroundColor(Color.WHITE);
+
+        int size = Math.min(getScreenW(), getScreenH());
+        boolean isQr = BarcodeEncoder.FMT_QR.equals(card.format);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setBackgroundColor(Color.WHITE);
+        int padH = (int) (size * 0.06f);
+        int padV = (int) (size * 0.09f);
+        root.setPadding(padH, padV, padH, padV);
+
+        // Top store badge
+        TextView badge = new TextView(this);
+        badge.setText(card.name);
+        badge.setTextColor(card.darkText ? 0xFF141518 : Color.WHITE);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.052f);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setGravity(Gravity.CENTER);
+        badge.setSingleLine(true);
+        badge.setPadding(dp(14), dp(4), dp(14), dp(4));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(card.bgColor);
+        bg.setCornerRadius(dp(16));
+        badge.setBackground(bg);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.bottomMargin = (int) (size * 0.03f);
+        root.addView(badge, blp);
+
+        // Vector-crisp barcode or QR bitmap
+        int codeW = isQr ? (int) (size * 0.54f) : (int) (size * 0.86f);
+        int codeH = isQr ? codeW : (int) (size * 0.36f);
+        try {
+            activeBitmap = BarcodeEncoder.renderCardCode(card.format, card.code, codeW, codeH);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Ошибка кода: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            showListScreen();
+            return;
+        }
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(activeBitmap);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(codeW, codeH);
+        root.addView(iv, ilp);
+
+        // Large human-readable digits below barcode (for manual cashier entry if laser scanner fails)
+        TextView num = new TextView(this);
+        num.setText(formatDisplayCode(card.code));
+        num.setTextColor(0xFF111111);
+        num.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        float numPx = card.code.length() > 18 ? (size * 0.040f) : (size * 0.054f);
+        num.setTextSize(TypedValue.COMPLEX_UNIT_PX, numPx);
+        num.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nlp = matchWrap();
+        nlp.topMargin = (int) (size * 0.025f);
+        root.addView(num, nlp);
+
+        TextView tapHint = new TextView(this);
+        tapHint.setText("тап — к оплате NFC");
+        tapHint.setTextColor(0xFF66707F);
+        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.034f);
+        tapHint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = matchWrap();
+        tlp.topMargin = (int) (size * 0.015f);
+        root.addView(tapHint, tlp);
+
+        // Single tap -> straight back to NFC payment screen; swipe down/right -> back to cards list
+        root.setOnTouchListener((v, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                downX = ev.getX();
+                downY = ev.getY();
+                return true;
+            }
+            if (act == MotionEvent.ACTION_UP) {
+                float dx = ev.getX() - downX;
+                float dy = ev.getY() - downY;
+                if (dx > size * 0.22f || dy > size * 0.22f) {
+                    vibrateShort(20);
+                    showListScreen();
+                    return true;
+                }
+                if (dx * dx + dy * dy < 32f * 32f) {
+                    vibrateShort(25);
+                    finish(); // Instant jump to NFC READY!
+                }
+            }
+            return true;
+        });
+
+        container.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void showQrSyncScreen() {
+        mode = MODE_QR_SYNC;
+        stopWebServer();
+        recycleBitmap();
+        setBrightness(0.95f);
+
+        container.removeAllViews();
+        container.setBackgroundColor(Color.BLACK);
+
+        int size = Math.min(getScreenW(), getScreenH());
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setBackgroundColor(Color.BLACK);
+        int pad = (int) (size * 0.08f);
+        root.setPadding(pad, pad, pad, pad);
+
+        webServer = new LoyaltyWebServer(this, store, totalCount -> main.post(() -> {
+            vibrateShort(30);
+            if (syncCountView != null) {
+                syncCountView.setText("Карт на часах: " + totalCount);
+            }
+        }));
+
+        String url;
+        try {
+            url = webServer.start();
+        } catch (Throwable t) {
+            stopWebServer();
+            TextView err = new TextView(this);
+            err.setText("Нужен Wi-Fi на часах\n\nПодключите часы к Wi-Fi (или точке доступа телефона) и нажмите «Повторить».");
+            err.setTextColor(Color.WHITE);
+            err.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            err.setGravity(Gravity.CENTER);
+            root.addView(err);
+
+            TextView retry = makePill("Повторить", 0xFF102B1F, 0xFF2EE58C, 0x662EE58C, 12, dp(10));
+            retry.setOnClickListener(v -> showQrSyncScreen());
+            root.addView(retry);
+
+            TextView back = makePill("Назад", 0xFF1D222B, 0xFFDCE6F2, 0x26FFFFFF, 12, dp(10));
+            back.setOnClickListener(v -> showListScreen());
+            root.addView(back);
+
+            container.addView(root, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            return;
+        }
+
+        TextView title = new TextView(this);
+        title.setText("Сканируйте телефоном");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.046f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
+
+        int qrPx = (int) (size * 0.50f);
+        activeBitmap = QrEncoder.renderBitmap(url, qrPx);
+        ImageView qrIv = new ImageView(this);
+        qrIv.setImageBitmap(activeBitmap);
+        qrIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        GradientDrawable qrFrame = new GradientDrawable();
+        qrFrame.setColor(Color.WHITE);
+        qrFrame.setCornerRadius(dp(10));
+        qrIv.setBackground(qrFrame);
+        qrIv.setPadding(dp(4), dp(4), dp(4), dp(4));
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(qrPx, qrPx);
+        qlp.topMargin = (int) (size * 0.02f);
+        qlp.bottomMargin = (int) (size * 0.02f);
+        root.addView(qrIv, qlp);
+
+        syncCountView = new TextView(this);
+        syncCountView.setText("Карт на часах: " + store.count());
+        syncCountView.setTextColor(0xFF2EE58C);
+        syncCountView.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.042f);
+        syncCountView.setTypeface(Typeface.DEFAULT_BOLD);
+        syncCountView.setGravity(Gravity.CENTER);
+        root.addView(syncCountView);
+
+        TextView doneBtn = makePill("Готово", 0xFF1D222B, Color.WHITE, 0x33FFFFFF, 11, dp(7));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                (int) (size * 0.42f), LinearLayout.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = (int) (size * 0.02f);
+        doneBtn.setLayoutParams(dlp);
+        doneBtn.setOnClickListener(v -> {
+            vibrateShort(20);
+            showListScreen();
+        });
+        root.addView(doneBtn);
+
+        container.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private static String formatDisplayCode(String code) {
+        if (code == null) return "";
+        if (BarcodeEncoder.isDigits(code) && code.length() >= 12 && code.length() <= 20) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < code.length(); i++) {
+                if (i > 0 && i % 4 == 0) sb.append(' ');
+                sb.append(code.charAt(i));
+            }
+            return sb.toString();
+        }
+        return code.length() > 26 ? (code.substring(0, 24) + "…") : code;
+    }
+
+    private TextView makePill(String text, int bgColor, int fgColor, int strokeColor, int spSize, int padV) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(fgColor);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, spSize);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(dp(12), padV, dp(12), padV);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(bgColor);
+        gd.setCornerRadius(dp(20));
+        gd.setStroke(dp(1), strokeColor);
+        tv.setBackground(gd);
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.topMargin = dp(7);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private int getScreenW() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        return dm.widthPixels;
+    }
+
+    private int getScreenH() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        return dm.heightPixels;
+    }
+
+    private int dp(int v) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private void vibrateShort(long ms) {
+        if (!prefs.isVibrateEnabled()) return;
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) {
+                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+}

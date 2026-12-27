@@ -54,6 +54,7 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         }
         applyBrightness();
         walletView.setTheme(prefs.getTheme());
+        walletView.setLoyaltyCardCount(new LoyaltyStore(this).count());
         refreshStatus();
         startCountdown();
         if (pulseAnimator != null && !pulseAnimator.isRunning()) {
@@ -194,6 +195,13 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     public void onSwipeClose() {
         vibrateShort(20);
         finish();
+    }
+
+    @Override
+    public void onSwipeUpLoyalty() {
+        vibrateShort(25);
+        stopCountdown();
+        startActivity(new Intent(this, LoyaltyCardsActivity.class));
     }
 
     private void vibrateShort(long ms) {
