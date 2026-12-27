@@ -51,7 +51,8 @@
         { "@type": "HowToStep", "name": "Подключите часы к Wi-Fi", "text": "Подключите часы к той же Wi-Fi сети, где ваш ПК или смартфон, либо раздайте точку доступа с телефона." },
         { "@type": "HowToStep", "name": "Включите отладку по Wi-Fi", "text": "Нажмите 7 раз по Версии ПО в Настройки → Сведения, затем в меню Для разработчиков включите Отладку по HDC и Отладку по Wi-Fi." },
         { "@type": "HowToStep", "name": "Запустите единый установщик", "text": "Откройте установщик на ПК/Mac, Android или iPhone (a-Shell), выберите Huawei Watch 3/4 или Wear OS, нажмите Найти для автопоиска часов и запустите установку." },
-        { "@type": "HowToStep", "name": "Добавьте карту Мир и назначьте кнопку", "text": "Откройте M-Кошелёк → настройки → Mir Pay в 160 DPI, добавьте карту Мир, верните обычный DPI и назначьте M-Кошелёк на нижнюю кнопку часов." }
+        { "@type": "HowToStep", "name": "Добавьте карту Мир и назначьте кнопку", "text": "Откройте M-Кошелёк → настройки → Mir Pay в 160 DPI, добавьте карту Мир, верните обычный DPI и назначьте M-Кошелёк на нижнюю кнопку часов." },
+        { "@type": "HowToStep", "name": "Добавьте скидочные карты по QR", "text": "Свайпните вверх на главном экране M-Кошелька, нажмите «+ Добавить по QR», отсканируйте код телефоном в той же Wi-Fi сети, выберите магазины из 30 пресетов и сохраните карты на часы." }
       ]
     },
     {
@@ -883,6 +884,73 @@
         </div>
         <h3>Повесьте на нижнюю кнопку</h3>
         <p>На самих часах зайдите в <strong>Настройки → Нижняя кнопка</strong> (или <strong>Настройки → Кнопки → Нижняя кнопка</strong>), прокрутите список приложений и выберите <strong>M-Кошелёк</strong>. После настройки для безопасности <strong>выключите «Отладку по Wi-Fi»</strong> в меню «Для разработчиков» — она пригодится только когда захотите обновиться.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 4: ADD LOYALTY CARDS -->
+  <section id="step4-loyalty">
+    <div class="sec-head">
+      <h2>Шаг 4. Добавьте скидочные и бонусные карты (по желанию)</h2>
+      <p>Займёт меньше минуты — карты сохранятся прямо в памяти часов и будут работать на кассе полностью без интернета и без телефона.</p>
+    </div>
+
+    <div class="grid2">
+      <!-- 1 -->
+      <div class="step-card">
+        <div class="step-num">1 · Откройте карты на часах</div>
+        <div class="mini-watch">
+          <div class="mw-title">M-Кошелёк → ▲ карты</div>
+          <div class="mw-row"><span>Свайп вверх с оплаты</span></div>
+          <div class="mw-row hl" style="justify-content:center"><span>+ Добавить по QR</span></div>
+          <div class="mw-row"><span>Wi-Fi подключён</span><span class="mw-badge">✓</span></div>
+        </div>
+        <h3>Нажмите «+ Добавить по QR»</h3>
+        <p>Подключите часы к Wi-Fi (или к точке доступа телефона), откройте <strong>M-Кошелёк</strong>, свайпните <strong>вверх</strong> с главного экрана оплаты (там, где написано <code>▲ карты</code>) и нажмите <strong>«+ Добавить по QR»</strong>.</p>
+      </div>
+
+      <!-- 2 -->
+      <div class="step-card">
+        <div class="step-num">2 · Отсканируйте QR телефоном</div>
+        <div class="mini-watch">
+          <div class="mw-title">Экран часов</div>
+          <div style="width:66px;height:66px;background:#fff;border-radius:8px;padding:6px;display:grid;grid-template-columns:repeat(5,1fr);gap:2px">
+            <span style="background:#000"></span><span style="background:#000"></span><span></span><span style="background:#000"></span><span style="background:#000"></span>
+            <span style="background:#000"></span><span></span><span style="background:#000"></span><span></span><span style="background:#000"></span>
+            <span></span><span style="background:#000"></span><span style="background:#000"></span><span style="background:#000"></span><span></span>
+            <span style="background:#000"></span><span></span><span style="background:#000"></span><span></span><span style="background:#000"></span>
+            <span style="background:#000"></span><span style="background:#000"></span><span></span><span style="background:#000"></span><span style="background:#000"></span>
+          </div>
+          <div class="mw-ip">http://192.168.1.42:8095</div>
+        </div>
+        <h3>Откройте редактор в браузере</h3>
+        <p>Наведите камеру <strong>iPhone или Android</strong> на QR-код на часах и откройте ссылку — телефон должен быть в той же Wi-Fi сети, <strong>без VPN</strong>. Ставить дополнительные приложения не нужно; не закрывайте экран QR на часах, пока добавляете карты.</p>
+      </div>
+
+      <!-- 3 -->
+      <div class="step-card">
+        <div class="step-num">3 · Выберите сеть и номер</div>
+        <div class="mini-watch">
+          <div class="mw-title">Браузер на телефоне</div>
+          <div class="mw-row hl"><span>Пятёрочка / Магнит / ...</span></div>
+          <div class="mw-row"><span>7789 7771 3598 0949</span></div>
+          <div class="mw-row hl" style="justify-content:center"><span>Сохранить на часы ✓</span></div>
+        </div>
+        <h3>30 сетей с подсказками</h3>
+        <p>Выберите магазин из <strong>30 готовых пресетов</strong> — редактор сразу покажет, откуда скопировать <strong>постоянный номер карты</strong> (чтобы штрихкод не протухал, а случайный динамический QR не сломал карту). Можно вставить номер вручную или загрузить скриншот, затем нажмите <strong>«Сохранить на часы»</strong>.</p>
+      </div>
+
+      <!-- 4 -->
+      <div class="step-card">
+        <div class="step-num">4 · Скидка + оплата на кассе</div>
+        <div class="mini-watch" style="background:#fff;border-color:#d0dae6">
+          <div style="background:#e30613;color:#fff;font-size:9px;font-weight:800;padding:2px 9px;border-radius:99px">Пятёрочка</div>
+          <div style="width:128px;height:40px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px,#000 4px 7px,#fff 7px 9px,#000 9px 10px,#fff 10px 13px)"></div>
+          <div style="font-family:ui-monospace,monospace;font-size:9px;font-weight:800;color:#111">7789 7771 3598 0949</div>
+          <div style="font-size:8px;color:#0e7a44;font-weight:700">тап → сразу NFC ГОТОВ</div>
+        </div>
+        <h3>Один тап до оплаты</h3>
+        <p>На кассе нажмите нижнюю кнопку часов → свайпните вверх → выберите магазин и поднесите штрихкод к сканеру (экран сам включит 100% яркость). После пика <strong>тапните один раз по экрану</strong> — вы мгновенно вернётесь к <strong>NFC ГОТОВ</strong> и оплатите покупку часами!</p>
       </div>
     </div>
   </section>
