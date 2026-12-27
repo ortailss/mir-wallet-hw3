@@ -3,6 +3,7 @@
 M-Кошелёк Installer for iPhone (a-Shell / a-Shell mini) & Python 3.
 Zero external dependencies: pure-Python RSA-2048, APK v2/v3 cert pinning, streaming Wi-Fi ADB.
 """
+import atexit
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -13,13 +14,20 @@ import os
 import posixpath
 import re
 import secrets
+import shutil
 import socket
+import ssl
+import stat
 import struct
+import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+
+IS_IOS = "/Containers/Data/Application/" in os.path.expanduser("~")
 
 GITHUB_REPO = "ortailss/mir-wallet-hw3"
 GITHUB_LATEST_PAGE = f"https://github.com/{GITHUB_REPO}/releases/latest"
@@ -152,6 +160,7 @@ def _writable_app_dir() -> str:
             os.chmod(_FALLBACK_TMP_DIR, 0o700)
         except OSError:
             pass
+        atexit.register(lambda p=_FALLBACK_TMP_DIR: shutil.rmtree(p, ignore_errors=True))
     return _FALLBACK_TMP_DIR
 
 
@@ -167,17 +176,24 @@ def load_or_create_rsa_key() -> dict:
     )
     my_uid = os.getuid() if hasattr(os, "getuid") else None
     for key_path in key_paths:
-        if os.path.exists(key_path) and not os.path.islink(key_path):
-            try:
-                st = os.lstat(key_path)
-                if my_uid is not None and st.st_uid != my_uid:
-                    continue
-                with open(key_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if all(k in data for k in ("n", "e", "d")) and int(data["n"]).bit_length() == 2048:
-                    return {"n": int(data["n"]), "e": int(data["e"]), "d": int(data["d"])}
-            except Exception:
-                pass
+        fd = None
+        try:
+            fd = os.open(key_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or (my_uid is not None and st.st_uid != my_uid):
+                os.close(fd)
+                continue
+            with os.fdopen(fd, "r", encoding="utf-8") as f:
+                fd = None
+                data = json.load(f)
+            if all(k in data for k in ("n", "e", "d")) and int(data["n"]).bit_length() == 2048:
+                return {"n": int(data["n"]), "e": int(data["e"]), "d": int(data["d"])}
+        except Exception:
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
     key = _gen_rsa_2048()
     target = key_paths[0]
     try:
@@ -294,7 +310,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.3.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller/2.3.1"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -347,11 +363,12 @@ def parse_axml_package(buf: bytes) -> str:
                 for _ in range(attr_cnt):
                     if ap + 20 > len(buf):
                         break
+                    ns_idx = struct.unpack_from("<I", buf, ap)[0]
                     aname_idx = struct.unpack_from("<I", buf, ap + 4)[0]
                     atype = buf[ap + 15]
                     adata = struct.unpack_from("<I", buf, ap + 16)[0]
                     ap += attr_size
-                    if aname_idx < len(strings) and strings[aname_idx] == "package" and atype == 0x03 and adata < len(strings):
+                    if ns_idx == 0xFFFFFFFF and aname_idx < len(strings) and strings[aname_idx] == "package" and atype == 0x03 and adata < len(strings):
                         return strings[adata]
                 return ""
         pos += csize
@@ -408,8 +425,8 @@ def extract_cert_spki(cert_der: bytes) -> bytes:
 def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
     """Verify ZIP structure, AndroidManifest.xml packageName, and strict APK Signing Block v2/v3 cert[0] + public_key."""
     with zipfile.ZipFile(apk_path, "r") as zf:
-        if "AndroidManifest.xml" not in zf.namelist():
-            raise RuntimeError("APK не содержит AndroidManifest.xml")
+        if zf.namelist().count("AndroidManifest.xml") != 1:
+            raise RuntimeError("APK должен содержать ровно один AndroidManifest.xml")
         if expected_pkg:
             with zf.open("AndroidManifest.xml", "r") as mf:
                 manifest = mf.read(512 * 1024)
@@ -431,8 +448,12 @@ def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
                     break
         if eocd < 0:
             raise RuntimeError("Не найден ZIP EOCD в APK")
+        if eocd >= 20 and tail[eocd - 20 : eocd - 16] == b"PK\x06\x07":
+            raise RuntimeError("ZIP64 APK не поддерживается")
+        cd_size = struct.unpack_from("<I", tail, eocd + 12)[0]
         cd_offset = struct.unpack_from("<I", tail, eocd + 16)[0]
-        if cd_offset < 32 or cd_offset > size:
+        eocd_file_offset = size - tail_len + eocd
+        if cd_offset < 32 or cd_offset > size or cd_offset + cd_size != eocd_file_offset:
             raise RuntimeError("Некорректный APK Central Directory")
         f.seek(cd_offset - 24)
         footer = f.read(24)
@@ -486,17 +507,29 @@ def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
             signed_data, next_pos = read_lp(signer, 0)
             if not signed_data:
                 raise RuntimeError("Некорректный signed_data в APK")
+            v3_sdk = None
             if pair_id == 0xF05368C0:
                 # v3 signer has uint32 minSDK + uint32 maxSDK before signatures
+                if next_pos + 8 > len(signer):
+                    raise RuntimeError("Усечённый v3 signer в APK")
+                s_min, s_max = struct.unpack_from("<II", signer, next_pos)
+                if s_min > s_max:
+                    raise RuntimeError("Некорректный диапазон SDK в v3 signer")
+                v3_sdk = (s_min, s_max)
                 next_pos += 8
             _, pk_pos = read_lp(signer, next_pos)  # skip signatures
             signer_pub_key, _ = read_lp(signer, pk_pos)
             if not signer_pub_key:
                 raise RuntimeError("Отсутствует public_key подписанта APK")
             _, rest_pos = read_lp(signed_data, 0)  # skip digests
-            certs, _ = read_lp(signed_data, rest_pos)
+            certs, sd_after_certs = read_lp(signed_data, rest_pos)
             if not certs:
                 raise RuntimeError("Отсутствуют сертификаты в APK")
+            if v3_sdk is not None:
+                if sd_after_certs + 8 > len(signed_data):
+                    raise RuntimeError("Усечённый signed_data v3 в APK")
+                if struct.unpack_from("<II", signed_data, sd_after_certs) != v3_sdk:
+                    raise RuntimeError("Несовпадение minSDK/maxSDK в подписи APK v3")
             cert0_der, _ = read_lp(certs, 0)  # STRICT: ONLY cert[0]
             if not cert0_der:
                 raise RuntimeError("Некорректный cert[0] в APK")
@@ -803,7 +836,10 @@ def install_apk(adb: ADB, label: str, url: str, remote: str, expected_pkg: str, 
 
 def auto_discover_adb():
     print("Ищу часы с включённой «Отладкой по Wi-Fi» в локальной сети...")
-    print("(Экран часов должен быть включён, а VPN на iPhone — временно выключен)")
+    if IS_IOS:
+        print("(Экран часов должен быть включён, а VPN на iPhone — временно выключен)")
+    else:
+        print("(Экран часов должен быть включён, а VPN — временно выключен)")
     prefixes = set()
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -814,20 +850,22 @@ def auto_discover_adb():
             prefixes.add(".".join(str(ip).split(".")[:3]))
     except Exception:
         pass
-    # Always include iPhone Personal Hotspot subnet (172.20.10.x)
-    prefixes.add("172.20.10")
-    if len(prefixes) == 1:
-        prefixes.update(["192.168.1", "192.168.0"])
-
-    # Warm-up probe to trigger iOS "Local Network" permission prompt before mass scan
-    first_pfx = sorted(prefixes)[0]
-    try:
-        ws = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        ws.settimeout(0.3)
-        ws.connect_ex((f"{first_pfx}.1", 5555))
-        ws.close()
-    except Exception:
-        pass
+    if IS_IOS:
+        # Always include iPhone Personal Hotspot subnet (172.20.10.x)
+        prefixes.add("172.20.10")
+        if len(prefixes) == 1:
+            prefixes.update(["192.168.1", "192.168.0"])
+        # Warm-up probe to trigger iOS "Local Network" permission prompt before mass scan
+        first_pfx = sorted(prefixes)[0]
+        try:
+            ws = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            ws.settimeout(0.3)
+            ws.connect_ex((f"{first_pfx}.1", 5555))
+            ws.close()
+        except Exception:
+            pass
+    elif not prefixes:
+        prefixes.update(["192.168.1", "192.168.0", "172.20.10"])
 
     def probe(target_ip):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -864,7 +902,7 @@ def auto_discover_adb():
 
 
 def main():
-    print("=== M-Кошелёк Installer (iPhone / Python) ===")
+    print("=== M-Кошелёк Installer (v2.3.1) ===")
     print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
     print("2) Wear OS 2 / 3 (M-Кошелёк + Mir Pay для часов, IP:5555)")
     while True:
@@ -893,8 +931,12 @@ def main():
         if not found:
             print("Часы не найдены. Проверьте:")
             print("  1) экран часов включён (не погас);")
-            print("  2) VPN на iPhone выключен;")
-            print("  3) если iOS только что спросил про «Локальную сеть» — нажмите Разрешить и повторите поиск.")
+            if IS_IOS:
+                print("  2) VPN на iPhone выключен;")
+                print("  3) если iOS только что спросил про «Локальную сеть» — нажмите Разрешить и повторите поиск.")
+            else:
+                print("  2) VPN на компьютере временно выключен, а часы и ПК в одной сети Wi-Fi;")
+                print("  3) на часах включена «Отладка по Wi-Fi» (можно ввести IP:5555 вручную).")
             retry = input("Нажмите Enter для повторного поиска, введите IP:ПОРТ вручную или q для выхода: ").strip()
             if retry.lower() == "q":
                 return
@@ -995,6 +1037,13 @@ def main():
             print("Для безопасности после настройки выключите «Отладку по Wi-Fi» на часах.")
     except KeyboardInterrupt:
         print("\nОтменено пользователем.")
+    except (urllib.error.URLError, ssl.SSLError) as e:
+        print(f"\nОШИБКА СЕТИ/SSL: {e}")
+        if "CERTIFICATE_VERIFY_FAILED" in str(e):
+            if sys.platform == "darwin":
+                print("Подсказка для macOS: откройте Finder → Программы → Python 3.x и запустите «Install Certificates.command».")
+            else:
+                print("Подсказка: проверьте дату/время системы и временно выключите VPN/прокси.")
     except Exception as e:
         print(f"\nОШИБКА: {e}")
     finally:

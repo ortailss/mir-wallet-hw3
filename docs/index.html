@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
-<title>M-Кошелёк 2.2 — Mir Pay и скидочные карты на Huawei Watch 3 / 4 и Wear OS</title>
+<title>M-Кошелёк 2.3 — Mir Pay и скидочные карты на Huawei Watch 3 / 4 и Wear OS</title>
 <link rel="icon" type="image/png" href="icon.png"/>
 <link rel="apple-touch-icon" href="icon.png"/>
 <meta name="description" content="Полноценный кошелёк на Huawei Watch 3, 3 Pro, 4, 4 Pro (работает с iPhone и Android) и Wear OS: бесконтактная оплата Mir Pay + офлайн скидочные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и 30+ сетей) с одной кнопки без телефона."/>
@@ -16,13 +16,13 @@
 <meta property="og:locale" content="ru_RU"/>
 <meta property="og:site_name" content="M-Кошелёк"/>
 <meta property="og:url" content="https://ortailss.github.io/mir-wallet-hw3/"/>
-<meta property="og:title" content="M-Кошелёк 2.2 — Mir Pay и скидочные карты на Huawei Watch 3 / 4 и Wear OS"/>
+<meta property="og:title" content="M-Кошелёк 2.3 — Mir Pay и скидочные карты на Huawei Watch 3 / 4 и Wear OS"/>
 <meta property="og:description" content="Оплата Mir Pay и 30+ скидочных карт (Пятёрочка, Магнит, ВкусВилл, Лента) прямо на часах без телефона. Работает с iPhone и Android, установка в 1 клик."/>
 <meta property="og:image" content="https://ortailss.github.io/mir-wallet-hw3/og-preview.png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="M-Кошелёк 2.2 — Mir Pay + скидочные карты на часах"/>
+<meta name="twitter:title" content="M-Кошелёк 2.3 — Mir Pay + скидочные карты на часах"/>
 <meta name="twitter:description" content="Выходите в магазин без телефона: бесконтактная оплата Mir Pay и офлайн скидочные карты с одной кнопки часов. Работает с iPhone и Android."/>
 <meta name="twitter:image" content="https://ortailss.github.io/mir-wallet-hw3/og-preview.png"/>
 <script type="application/ld+json">
@@ -35,7 +35,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "2.3.0",
+      "softwareVersion": "2.3.1",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -255,12 +255,13 @@
   .sec-head h2{margin:0 0 6px;font-size:clamp(22px,3vw,28px);letter-spacing:-.02em}
   .sec-head p{margin:0;color:var(--muted);font-size:14.5px}
 
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;min-width:0}
   .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
   .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-  @media(max-width:680px){.grid2{grid-template-columns:1fr}}
-  .feat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  @media(max-width:680px){.grid2{grid-template-columns:minmax(0,1fr)}}
+  .grid2>*,.grid3>*,.grid4>*{min-width:0}
+  .feat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
   .feat-ico{font-size:22px;margin-bottom:8px}
   .feat h3{margin:0 0 6px;font-size:15.5px}
   .feat p{margin:0;color:var(--muted);font-size:13.5px}
@@ -347,18 +348,6 @@
   .steps-list{padding-left:20px;margin:8px 0}
   .steps-list li{margin-bottom:8px;color:#dce5f0;font-size:14px}
 
-  .app-preview{background:#090d12;border:1px solid var(--line2);border-radius:16px;padding:16px;margin-top:14px;overflow:hidden}
-  .ap-bar{display:flex;align-items:center;gap:6px;margin-bottom:12px;min-width:0}
-  .ap-bar i{width:9px;height:9px;border-radius:50%;background:#2b3647;display:block;flex-shrink:0}
-  .ap-bar span{margin-left:6px;font-size:12px;color:var(--muted);font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .ap-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-  @media(max-width:440px){.ap-tabs{grid-template-columns:1fr}}
-  .ap-tab{padding:8px 10px;border-radius:9px;background:#111824;border:1px solid var(--line);font-size:12px;color:var(--muted)}
-  .ap-tab.on{border-color:var(--accent);background:#10261d;color:#fff;font-weight:700}
-  .ap-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-  .ap-input{flex:1 1 160px;min-width:0;padding:9px 12px;border-radius:9px;background:#121923;border:1px solid var(--line2);font-family:ui-monospace,monospace;font-size:13px;color:#dce9f7;margin:0}
-  .ap-btn{padding:10px;border-radius:10px;background:var(--accent);color:#042012;font-weight:800;font-size:13px;text-align:center}
-
   /* FAQ */
   details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 18px;margin-bottom:10px}
   summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:block;position:relative;padding-right:28px}
@@ -389,10 +378,10 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.3.0 · Huawei + Wear OS</span></div>
+      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.3.1 · Huawei + Wear OS</span></div>
       <h1>Полноценный кошелёк на часах: <span class="nw">Mir&nbsp;Pay</span> + скидочные карты</h1>
       <p class="lead">
-        Выходите в&nbsp;магазин или&nbsp;на&nbsp;пробежку без&nbsp;телефона: <strong>M-Кошелёк&nbsp;2.2</strong> объединяет оплату <span class="nw">Mir&nbsp;Pay</span> и&nbsp;ваши бонусные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и&nbsp;ещё 25+ сетей) на&nbsp;<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> и&nbsp;<span class="nw">Wear&nbsp;OS</span> — с&nbsp;установкой за&nbsp;2&nbsp;минуты без&nbsp;Bugjaeger.
+        Выходите в&nbsp;магазин или&nbsp;на&nbsp;пробежку без&nbsp;телефона: <strong>M-Кошелёк&nbsp;2.3</strong> объединяет оплату <span class="nw">Mir&nbsp;Pay</span> и&nbsp;ваши бонусные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и&nbsp;ещё 25+ сетей) на&nbsp;<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> и&nbsp;<span class="nw">Wear&nbsp;OS</span> — с&nbsp;установкой за&nbsp;2&nbsp;минуты без&nbsp;Bugjaeger.
       </p>
       <div class="iphone-note">
         <strong>Работает и с&nbsp;iPhone, и с&nbsp;Android:</strong> и&nbsp;оплата <span class="nw">Mir&nbsp;Pay</span>, и&nbsp;скидочные карты живут прямо на&nbsp;часах полностью автономно — даже если ваш основной смартфон это iPhone.
@@ -797,7 +786,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('5b31f1cb084ed51700fbb7fcf362fdf68f38d6515f90f65b4060cbed80522689','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.3.0/iphone-install.py')"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('31a88019e541509f2ea848ea6548a8c92da6104371094dde9b82d586e5a8bf3f','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.3.1/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyPre('iosCmd',this)">Скопировать команду</button>
       </div>
@@ -806,14 +795,14 @@
     <!-- PC / Mac / Linux -->
     <div class="panel" id="p-pc">
       <div class="callout">
-        <strong>Без скачивания программ, без SmartScreen и без карантина macOS:</strong> одна команда сама найдёт часы в Wi-Fi (нажмите <strong>Enter</strong> на запросе IP), проверит цифровые подписи APK, поставит <strong>M-Кошелёк</strong> + официальный <strong><span class="nw">Mir&nbsp;Pay</span></strong> и применит все настройки. <strong>Важно:</strong> временно выключите <strong>VPN</strong> на компьютере и держите экран часов включённым.
+        <strong>Без скачивания программ, без SmartScreen и без карантина macOS:</strong> команда сверяет <strong>SHA-256</strong> самого скрипта, находит часы в Wi-Fi (нажмите <strong>Enter</strong> на запросе IP), проверяет цифровые подписи APK v2/v3, ставит <strong>M-Кошелёк</strong> + официальный <strong><span class="nw">Mir&nbsp;Pay</span></strong> и применяет все настройки. <strong>Важно:</strong> временно выключите <strong>VPN</strong> на компьютере, держите экран часов включённым и подтвердите запрос отладки на часах (<strong>«Всегда разрешать» → ОК</strong>).
       </div>
 
       <div class="grid2">
         <div class="feat">
           <h3>🪟 Windows 10 / 11 (PowerShell)</h3>
-          <p style="margin-bottom:8px">Нажмите <code>Win + X</code> → <strong>Терминал</strong> (или PowerShell), вставьте команду и нажмите Enter:</p>
-          <pre id="winCmd" style="font-size:12px">irm https://ortailss.github.io/mir-wallet-hw3/install.ps1 | iex</pre>
+          <p style="margin-bottom:8px">Нажмите <code>Win + X</code> → <strong>Терминал</strong> (на Windows 10 — <strong>Windows PowerShell</strong>, права администратора не нужны), вставьте команду и нажмите Enter:</p>
+          <pre id="winCmd" style="font-size:12px">[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072;$b=(New-Object Net.WebClient).DownloadData('https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.3.1/install.ps1');if(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))-replace'-').ToLower()-eq'6830a8a553c50bfafcfd32eeb0464f4043a49c76db573d09cf9a8a525d1d0438'){iex([Text.Encoding]::UTF8.GetString($b))}else{throw 'SHA256 mismatch'}</pre>
           <div class="btns" style="margin:10px 0 0">
             <button class="btn primary" type="button" onclick="copyPre('winCmd',this)">Скопировать для Windows</button>
           </div>
@@ -821,8 +810,8 @@
 
         <div class="feat">
           <h3>🍎 macOS / 🐧 Linux (Терминал)</h3>
-          <p style="margin-bottom:8px">Откройте <strong>Терминал</strong>, вставьте команду и нажмите Enter:</p>
-          <pre id="unixCmd" style="font-size:12px">curl -fsSL https://ortailss.github.io/mir-wallet-hw3/install.sh | sh</pre>
+          <p style="margin-bottom:8px">Откройте <strong>Терминал</strong> (на Mac: <code>Cmd + Пробел</code> → «Терминал»), вставьте команду и нажмите Enter:</p>
+          <pre id="unixCmd" style="font-size:12px">f=$(mktemp "${TMPDIR:-/tmp}/mw.XXXXXX") &amp;&amp; curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.3.1/install.sh -o "$f" &amp;&amp; { command -v shasum &gt;/dev/null &amp;&amp; shasum -a 256 "$f" || sha256sum "$f"; } | grep -qi "^102bc3baaad6b520a51b46a8543ab80baf4503b2d924ec0f73dc40b9cb330271 " &amp;&amp; sh "$f"; rm -f "$f"</pre>
           <div class="btns" style="margin:10px 0 0">
             <button class="btn primary" type="button" onclick="copyPre('unixCmd',this)">Скопировать для Mac / Linux</button>
           </div>
@@ -1040,7 +1029,7 @@
 
     <details>
       <summary>Как M-Кошелёк работает на <span class="nw">Wear&nbsp;OS</span>?</summary>
-      <p>На <span class="nw">Wear&nbsp;OS</span> у НСПК есть нативная версия для часов (<code>ru.nspk.mirpay.wear</code>), поэтому <strong>M-Кошелёк 2.2</strong> сам определяет <span class="nw">Wear&nbsp;OS</span> и адаптируется: кнопка <strong>MIR</strong> сразу открывает <code>Mir Pay Watch</code> без изменения DPI, все DPI-пункты скрываются в настройках, а кнопка обновления проверяет и скачивает именно <code>ru.nspk.mirpay.watch-latest.apk</code>. При этом вы получаете все 30 сетей скидочных карт по свайпу вверх и 14 дизайнов банковских карт!</p>
+      <p>На <span class="nw">Wear&nbsp;OS</span> у НСПК есть нативная версия для часов (<code>ru.nspk.mirpay.wear</code>), поэтому <strong>M-Кошелёк 2.3</strong> сам определяет <span class="nw">Wear&nbsp;OS</span> и адаптируется: кнопка <strong>MIR</strong> сразу открывает <code>Mir Pay Watch</code> без изменения DPI, все DPI-пункты скрываются в настройках, а кнопка обновления проверяет и скачивает именно <code>ru.nspk.mirpay.watch-latest.apk</code>. При этом вы получаете все 30 сетей скидочных карт по свайпу вверх и 14 дизайнов банковских карт!</p>
     </details>
 
     <details>
@@ -1159,11 +1148,12 @@ function copyPre(elId, btn) {
   const pre = document.getElementById(elId);
   if (!pre) return;
   const text = pre.textContent.trim();
-  const orig = btn ? btn.textContent : '';
+  if (btn && !btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
   const ok = () => {
     if (!btn) return;
     btn.textContent = '✓ Скопировано!';
-    setTimeout(() => { btn.textContent = orig; }, 2000);
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => { btn.textContent = btn.dataset.origLabel; }, 2000);
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(ok).catch(() => fallbackCopy(text, ok));
@@ -1237,22 +1227,22 @@ function renderChecker() {
     actions.push({ type: 'btn', cls: 'primary', text: 'Перейти к установке ↓', onClick: () => jumpToInstall('hw') });
   } else if (curWatch === 'wear23') {
     tagTxt = '✓ Подходит наш единый установщик';
-    title = 'Ставьте M-Кошелёк 2.2 + официальный Mir Pay для часов';
+    title = 'Ставьте M-Кошелёк 2.3 + официальный Mir Pay для часов';
     desc = isIos
-      ? 'Единый установщик работает и с iPhone (через a-Shell) или с ПК: поставит M-Кошелёк 2.2 (скидочные карты + 14 дизайнов + автообновление Mir Pay Watch без DPI), официальный Mir Pay для Wear OS и фикс расхода батареи. Учтите только, что часы на Wear OS 3 обычно требуют Android для первичного сопряжения, а Wear OS 2 работают с iPhone.'
-      : 'Выберите режим «Wear OS 2/3» внутри нашего установщика — он поставит M-Кошелёк 2.2 (автоматически скрывает DPI и даёт 30 сетей скидочных карт + 14 дизайнов), официальный Mir Pay для часов с сервера НСПК, разрешение на обновления и фикс батареи.';
+      ? 'Единый установщик работает и с iPhone (через a-Shell) или с ПК: поставит M-Кошелёк 2.3 (скидочные карты + 14 дизайнов + автообновление Mir Pay Watch без DPI), официальный Mir Pay для Wear OS и фикс расхода батареи. Учтите только, что часы на Wear OS 3 обычно требуют Android для первичного сопряжения, а Wear OS 2 работают с iPhone.'
+      : 'Выберите режим «Wear OS 2/3» внутри нашего установщика — он поставит M-Кошелёк 2.3 (автоматически скрывает DPI и даёт 30 сетей скидочных карт + 14 дизайнов), официальный Mir Pay для часов с сервера НСПК, разрешение на обновления и фикс батареи.';
     modelsLbl = 'Популярные модели: ';
     modelsTxt = 'TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Samsung Galaxy Watch 4 / 5 (если ещё на Wear OS 3.5), Pixel Watch 1 (до обновления на Wear OS 4).';
     actions.push({ type: 'btn', cls: 'primary', text: 'Перейти к установке ↓', onClick: () => jumpToInstall('wear') });
   } else if (curWatch === 'wear45') {
     st = 'st-blue'; tagCls = 'blue';
-    tagTxt = 'ℹ WearPlay + M-Кошелёк 2.2 (APK)';
+    tagTxt = 'ℹ WearPlay + M-Кошелёк 2.3 (APK)';
     title = 'Mir Pay через WearPlay + M-Кошелёк для скидочных карт';
-    desc = 'На Wear OS 4 и 5 беспроводная отладка требует одноразовый код сопряжения, поэтому официальный Mir Pay проще поставить через WearPlay из RuStore. А наш M-Кошелёк 2.2 (MirWalletHW3.apk) можно установить туда же: он сам определяет Wear OS, скрывает DPI, запускает Mir Pay Watch и добавляет офлайн-кошелёк скидочных карт и 14 дизайнов (обновления на Wear OS 4/5 также удобнее ставить через WearPlay).';
+    desc = 'На Wear OS 4 и 5 беспроводная отладка требует одноразовый код сопряжения, поэтому официальный Mir Pay проще поставить через WearPlay из RuStore. А наш M-Кошелёк 2.3 (MirWalletHW3.apk) можно установить туда же: он сам определяет Wear OS, скрывает DPI, запускает Mir Pay Watch и добавляет офлайн-кошелёк скидочных карт и 14 дизайнов (обновления на Wear OS 4/5 также удобнее ставить через WearPlay).';
     modelsLbl = 'Популярные модели: ';
     modelsTxt = 'Samsung Galaxy Watch 4 / 5 / 6 / 7 / 8 / Ultra / FE, Google Pixel Watch 1–3, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5.';
     actions.push({ type: 'link', cls: 'primary', text: 'Открыть WearPlay (RuStore) ↗', href: 'https://www.rustore.ru/catalog/search?query=WearPlay' });
-    actions.push({ type: 'link', cls: 'secondary', text: 'Скачать M-Кошелёк 2.2 (APK) ⬇', href: 'https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/MirWalletHW3.apk' });
+    actions.push({ type: 'link', cls: 'secondary', text: 'Скачать M-Кошелёк 2.3 (APK) ⬇', href: 'https://github.com/ortailss/mir-wallet-hw3/releases/latest/download/MirWalletHW3.apk' });
     actions.push({ type: 'link', cls: 'secondary', text: 'Инструкция на 4PDA ↗', href: 'https://4pda.to/forum/index.php?act=search&query=Mir+Pay+Watch+Wear+OS' });
   } else if (curWatch === 'hw5') {
     st = 'st-blue'; tagCls = 'ok';
@@ -1358,7 +1348,7 @@ fetch('https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest')
   .then(r => r.ok ? r.json() : null)
   .then(rel => {
     if (!rel) return;
-    if (rel.tag_name) {
+    if (typeof rel.tag_name === 'string' && rel.tag_name) {
       document.getElementById('verPill').textContent = 'Актуальный релиз ' + rel.tag_name + ' · Huawei + Wear OS';
     }
     const map = {
@@ -1366,12 +1356,13 @@ fetch('https://api.github.com/repos/ortailss/mir-wallet-hw3/releases/latest')
       'MirWalletHW3.apk': 'dlWatchApk'
     };
     (rel.assets || []).forEach(a => {
+      if (!a || !Object.prototype.hasOwnProperty.call(map, a.name) || !a.browser_download_url) return;
       const elId = map[a.name];
-      if (!elId || !a.browser_download_url) return;
       try {
         const u = new URL(a.browser_download_url);
         if (u.protocol === 'https:' && u.hostname === 'github.com' && u.pathname.startsWith('/ortailss/mir-wallet-hw3/releases/download/')) {
-          document.getElementById(elId).href = u.href;
+          const el = document.getElementById(elId);
+          if (el) el.href = u.href;
         }
       } catch (e) {}
     });

@@ -15,7 +15,9 @@
 
 ---
 
-## Что нового в M-Кошелёк 2.2
+## Что нового в M-Кошелёк 2.3
+
+- 💻 **Прозрачная установка с ПК одной командой** — вместо тяжёлых бинарников на Windows, macOS и Linux используются открытые скрипты ([`docs/install.ps1`](docs/install.ps1) и [`docs/install.sh`](docs/install.sh)) с проверкой SHA-256, проверкой цифровых подписей APK v2/v3 и автопоиском часов — без SmartScreen и без карантина Gatekeeper.
 
 - ⌚ **Теперь работает и на Wear OS (2 / 3 / 4 / 5)** — приложение само определяет, что запущено на Wear OS:
   - кнопка `MIR` запускает официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) **без изменения DPI**;
@@ -36,9 +38,9 @@
 
 | Часы | Что ставится | Особенности |
 |---|---|---|
-| **Huawei Watch 3 / 3 Pro / 3 Pro New / 4 / 4 Pro / 4 Pro Space Edition** (HarmonyOS 2–4), китайские **Oppo Watch** и др. Android-часы с NFC | **M-Кошелёк 2.2** + официальный **Mir Pay** (`ru.nspk.mirpay`) | И оплата Mir Pay, и скидочные карты работают **полностью автономно — даже в связке с iPhone** (и с Android). |
-| **Wear OS 2 / 3** с отладкой по Wi-Fi (`IP:5555`): **TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Galaxy Watch 4 / 5** (на Wear OS 3.5), **Pixel Watch 1** (до Wear OS 4) | **M-Кошелёк 2.2** + официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) | Установщик ставит официальный Mir Pay для часов + **M-Кошелёк** (скидочные карты + 14 дизайнов + обновления без DPI) и применяет фикс батареи + право обновлений. |
-| **Wear OS 4 / 5** (Samsung Galaxy Watch 4–8 / Ultra / FE, Pixel Watch, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5) | **WearPlay** (RuStore) + **M-Кошелёк 2.2** (APK) | Mir Pay для часов ставится через [WearPlay](https://www.rustore.ru/catalog/search?query=WearPlay); туда же можно поставить `MirWalletHW3.apk` для скидочных карт и 14 дизайнов (DPI скрывается сам). |
+| **Huawei Watch 3 / 3 Pro / 3 Pro New / 4 / 4 Pro / 4 Pro Space Edition** (HarmonyOS 2–4), китайские **Oppo Watch** и др. Android-часы с NFC | **M-Кошелёк 2.3** + официальный **Mir Pay** (`ru.nspk.mirpay`) | И оплата Mir Pay, и скидочные карты работают **полностью автономно — даже в связке с iPhone** (и с Android). |
+| **Wear OS 2 / 3** с отладкой по Wi-Fi (`IP:5555`): **TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Galaxy Watch 4 / 5** (на Wear OS 3.5), **Pixel Watch 1** (до Wear OS 4) | **M-Кошелёк 2.3** + официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) | Установщик ставит официальный Mir Pay для часов + **M-Кошелёк** (скидочные карты + 14 дизайнов + обновления без DPI) и применяет фикс батареи + право обновлений. |
+| **Wear OS 4 / 5** (Samsung Galaxy Watch 4–8 / Ultra / FE, Pixel Watch, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5) | **WearPlay** (RuStore) + **M-Кошелёк 2.3** (APK) | Mir Pay для часов ставится через [WearPlay](https://www.rustore.ru/catalog/search?query=WearPlay); туда же можно поставить `MirWalletHW3.apk` для скидочных карт и 14 дизайнов (DPI скрывается сам). |
 | **Другие часы** | — | На **Huawei Watch 5 / Ultimate 2** официальный Mir Pay уже есть в AppGallery. На **Apple Watch**, **Garmin**, **Amazfit**, **Huawei GT / Fit / Ultimate 1**, **Galaxy Watch 3 (Tizen)** APK не ставится (подробный интерактивный подбор — на сайте). |
 
 ---
@@ -49,8 +51,8 @@
 
 - **Android (без ПК)** — лёгкий `MirPayWatchInstaller.apk` (~53 КБ) вместо Bugjaeger ([`installer-android/`](installer-android/)).
 - **iPhone (без ПК)** — одна команда через бесплатный `a-Shell` из App Store с проверкой SHA-256 ([`docs/iphone-install.py`](docs/iphone-install.py)).
-- **Windows (PowerShell)** — одна команда без SmartScreen и без установки ADB: `irm https://ortailss.github.io/mir-wallet-hw3/install.ps1 | iex` ([`docs/install.ps1`](docs/install.ps1)).
-- **macOS / Linux (Терминал)** — одна команда без карантина Gatekeeper и без установки ADB: `curl -fsSL https://ortailss.github.io/mir-wallet-hw3/install.sh | sh` ([`docs/install.sh`](docs/install.sh)).
+- **Windows (PowerShell)** — одна команда с проверкой SHA-256 релиза ([`docs/install.ps1`](docs/install.ps1)) без SmartScreen и без установки ADB — скопируйте в 1 клик на [сайте](https://ortailss.github.io/mir-wallet-hw3/#install).
+- **macOS / Linux (Терминал)** — одна команда с проверкой SHA-256 релиза ([`docs/install.sh`](docs/install.sh)) без карантина Gatekeeper и без установки ADB — скопируйте в 1 клик на [сайте](https://ortailss.github.io/mir-wallet-hw3/#install).
 
 ---
 
