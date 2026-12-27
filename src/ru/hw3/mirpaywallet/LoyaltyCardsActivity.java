@@ -99,6 +99,8 @@ public final class LoyaltyCardsActivity extends Activity {
         super.onDestroy();
     }
 
+    private boolean exitSlideRight = false;
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         int act = ev.getActionMasked();
@@ -120,11 +122,21 @@ public final class LoyaltyCardsActivity extends Activity {
                 super.dispatchTouchEvent(cancel);
                 cancel.recycle();
                 vibrateShort(20);
+                exitSlideRight = (mode == MODE_LIST);
                 onBackPressed();
                 return true;
             }
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(
+                R.anim.stay_still,
+                exitSlideRight ? R.anim.slide_out_right : R.anim.slide_out_bottom);
+        exitSlideRight = false;
     }
 
     @Override

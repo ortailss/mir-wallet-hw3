@@ -206,6 +206,7 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         vibrateShort(25);
         stopCountdown();
         startActivity(new Intent(this, LoyaltyCardsActivity.class));
+        overridePendingTransition(R.anim.slide_in_bottom, R.anim.stay_still);
     }
 
     private void vibrateShort(long ms) {
