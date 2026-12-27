@@ -263,7 +263,7 @@ public final class UpdateHelper {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirWalletHW3/2.2.1 (Android 10)");
+            c.setRequestProperty("User-Agent", "MirWalletHW3/2.2.2 (Android 10)");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -927,16 +927,18 @@ public final class UpdateHelper {
     private static boolean isAllowedDownloadUrl(String urlStr) {
         try {
             if (urlStr == null) return false;
-            String low = urlStr.toLowerCase(Locale.US);
-            if (low.contains("..") || low.contains("\\") || low.contains("%2e") || low.contains("%2f") || low.contains("%5c")) {
-                return false;
-            }
             URL u = new URL(urlStr);
             if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
             if (u.getUserInfo() != null) return false;
             int port = u.getPort();
             if (port != -1 && port != 443) return false;
             String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.US) : "";
+            String rawPath = u.getPath() != null ? u.getPath() : "";
+            String lowPath = rawPath.toLowerCase(Locale.US);
+            if (lowPath.contains("..") || lowPath.contains("\\")
+                    || lowPath.contains("%2e") || lowPath.contains("%2f") || lowPath.contains("%5c")) {
+                return false;
+            }
             String path = u.toURI().normalize().getPath();
             if (path == null) path = "";
             if (host.equals("github.com")) {
@@ -964,7 +966,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.2.1 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.2.2 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }

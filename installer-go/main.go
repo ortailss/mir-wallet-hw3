@@ -780,15 +780,15 @@ func runWearOS(adb *ADBClient, req installReq) {
 }
 
 func isAllowedRemoteURL(raw string) bool {
-	low := strings.ToLower(raw)
-	if strings.Contains(low, "..") || strings.Contains(low, "\\") || strings.Contains(low, "%2e") || strings.Contains(low, "%2f") || strings.Contains(low, "%5c") {
-		return false
-	}
 	u, err := url.Parse(raw)
 	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil {
 		return false
 	}
 	if p := u.Port(); p != "" && p != "443" {
+		return false
+	}
+	lowPath := strings.ToLower(u.EscapedPath())
+	if strings.Contains(lowPath, "..") || strings.Contains(lowPath, "\\") || strings.Contains(lowPath, "%2e") || strings.Contains(lowPath, "%2f") || strings.Contains(lowPath, "%5c") {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
@@ -824,7 +824,7 @@ func secureHTTPGet(rawURL string, timeout time.Duration) (*http.Response, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "MirWalletInstaller/2.2.0")
+	req.Header.Set("User-Agent", "MirWalletInstaller/2.2.2")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -845,7 +845,7 @@ func fetchLatestWalletAPK() (string, string, error) {
 		},
 	}
 	if req, err := http.NewRequest("GET", githubLatestPage, nil); err == nil {
-		req.Header.Set("User-Agent", "MirWalletInstaller/2.2.0")
+		req.Header.Set("User-Agent", "MirWalletInstaller/2.2.2")
 		if resp, err := noRedir.Do(req); err == nil {
 			loc := resp.Header.Get("Location")
 			resp.Body.Close()

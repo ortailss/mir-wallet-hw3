@@ -252,9 +252,6 @@ def parse_private_target(raw: str):
 
 
 def is_allowed_url(u: str) -> bool:
-    low = (u or "").lower()
-    if any(bad in low for bad in ("..", "\\", "%2e", "%2f", "%5c")):
-        return False
     try:
         p = urllib.parse.urlparse(u)
     except Exception:
@@ -262,6 +259,9 @@ def is_allowed_url(u: str) -> bool:
     if p.scheme.lower() != "https" or p.username is not None or p.password is not None:
         return False
     if p.port not in (None, 443):
+        return False
+    low_path = (p.path or "").lower()
+    if any(bad in low_path for bad in ("..", "\\", "%2e", "%2f", "%5c")):
         return False
     host = (p.hostname or "").lower()
     if host not in ALLOWED_HOSTS:
@@ -294,7 +294,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.2"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -653,7 +653,7 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.0"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.2"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:
