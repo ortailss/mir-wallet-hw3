@@ -6,12 +6,12 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.content.pm.Signature;
-import android.content.pm.SigningInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -44,6 +44,8 @@ public final class UpdateHelper {
             "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
     public static final String MIRPAY_OFFICIAL_APK_URL =
             "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk";
+    public static final String MIRPAY_WEAR_APK_URL =
+            "https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk";
     private static final String SELF_APK_ASSET = "MirWalletHW3.apk";
 
     // Pinned SHA-256 signing certificate fingerprints (lowercase hex)
@@ -141,43 +143,47 @@ public final class UpdateHelper {
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
-        final PackageInfo localPi = getPackageInfo(appCtx, MirPayHelper.MIR_PAY_PKG);
+        final boolean isWear = MirPayHelper.isWearOs(appCtx);
+        final String mirPkg = MirPayHelper.getMirPayPkg(appCtx);
+        final String mirUrl = isWear ? MIRPAY_WEAR_APK_URL : MIRPAY_OFFICIAL_APK_URL;
+        final String mirLabel = isWear ? "Mir Pay Watch" : "Mir Pay";
+        final PackageInfo localPi = getPackageInfo(appCtx, mirPkg);
         activeKind = "mir";
-        postProgress("mir", localPi == null ? "Поиск Mir Pay..." : "Проверка Mir Pay...");
+        postProgress("mir", localPi == null ? ("Поиск " + mirLabel + "...") : ("Проверка " + mirLabel + "..."));
 
         new Thread(() -> {
             PowerManager.WakeLock wl = acquireWakeLock(appCtx);
             try {
                 RemoteApkInfo remote = null;
                 try {
-                    remote = fetchRemoteApkManifestInfo(MIRPAY_OFFICIAL_APK_URL);
+                    remote = fetchRemoteApkManifestInfo(mirUrl);
                 } catch (Throwable ignored) {
                 }
 
                 long localCode = getInstalledVersionCode(localPi);
-                if (localPi != null && remote != null && MirPayHelper.MIR_PAY_PKG.equals(remote.packageName)) {
+                if (localPi != null && remote != null && mirPkg.equals(remote.packageName)) {
                     if (remote.versionCode <= localCode) {
                         String v = localPi.versionName != null ? localPi.versionName : String.valueOf(localCode);
-                        postDone("mir", "Mir Pay актуален (" + v + ")");
+                        postDone("mir", mirLabel + " актуален (" + v + ")");
                         return;
                     }
                     postProgress("mir", "Обновление " + remote.versionName + "...");
                 } else {
                     String verLabel = (remote != null && remote.versionName != null) ? (" " + remote.versionName) : "";
-                    postProgress("mir", "Загрузка Mir Pay" + verLabel + "...");
+                    postProgress("mir", "Загрузка " + mirLabel + verLabel + "...");
                 }
 
                 downloadVerifyAndInstall(
                         appCtx,
-                        MIRPAY_OFFICIAL_APK_URL,
-                        "Mir Pay",
+                        mirUrl,
+                        mirLabel,
                         "mir",
-                        MirPayHelper.MIR_PAY_PKG,
+                        mirPkg,
                         PIN_MIRPAY_CERT_SHA256,
                         localCode > 0 ? localCode : 1L,
                         false);
             } catch (Throwable t) {
-                postDone("mir", "Ошибка Mir Pay: " + shortError(t));
+                postDone("mir", "Ошибка " + mirLabel + ": " + shortError(t));
             } finally {
                 releaseWakeLock(wl);
                 activeKind = null;
@@ -253,7 +259,7 @@ public final class UpdateHelper {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirWalletHW3/2.0.0 (Android 10)");
+            c.setRequestProperty("User-Agent", "MirWalletHW3/2.1.0 (Android 10)");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -311,8 +317,21 @@ public final class UpdateHelper {
             boolean isSelf) throws Exception {
 
         boolean useLocalAdb = LocalAdbClient.isLocalAdbAvailable();
-        if (!useLocalAdb && !hasSystemInstallUi(ctx)) {
+        boolean hasSysUi = hasSystemInstallUi(ctx);
+        if (!useLocalAdb && !hasSysUi) {
             postDone(kind, "Включите «Отладку по Wi-Fi» в «Для разработчиков» и нажмите снова");
+            return;
+        }
+        if (!useLocalAdb && hasSysUi && Build.VERSION.SDK_INT >= 26
+                && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + ctx.getPackageName()));
+                perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(perm);
+            } catch (Throwable ignored) {
+            }
+            postDone(kind, "Разрешите установку из неизвестных источников для M-Кошелька и нажмите снова");
             return;
         }
 
@@ -870,7 +889,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.0.0 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.1.0 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }

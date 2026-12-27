@@ -590,6 +590,24 @@ func runHuawei(adb *ADBClient, req installReq) {
 }
 
 func runWearOS(adb *ADBClient, req installReq) {
+	if req.InstallWallet {
+		walletURL, ver, err := fetchLatestWalletAPK()
+		if err != nil {
+			state.logf("ОШИБКА поиска M-Кошелёк на GitHub: %v", err)
+			return
+		}
+		if err := streamInstallAPK(adb, "M-Кошелёк "+ver, walletURL, "/data/local/tmp/mirwallet.apk", pinWalletCertSHA256, "ru.hw3.mirpaywallet", false); err != nil {
+			state.logf("ОШИБКА: %v", err)
+			return
+		}
+		out, err := adb.Shell("appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow")
+		if err != nil || strings.Contains(out, "Exception") || strings.Contains(out, "Error") {
+			state.logf("ℹ Право на обновления запросится при первом обновлении на часах")
+		} else {
+			state.logf("✓ Разрешены обновления из M-Кошелька (REQUEST_INSTALL_PACKAGES)")
+		}
+	}
+
 	if req.InstallMirPay {
 		if err := streamInstallAPK(adb, "Mir Pay для часов (Wear OS)", mirPayWearURL, "/data/local/tmp/mirpay_wear.apk", pinMirPayCertSHA256, "", false); err != nil {
 			state.logf("ОШИБКА: %v", err)
@@ -606,7 +624,7 @@ func runWearOS(adb *ADBClient, req installReq) {
 		}
 	}
 
-	state.logf("ГОТОВО! Откройте Mir Pay на часах и выключите «Отладку по Wi-Fi».")
+	state.logf("ГОТОВО! Откройте Mir Pay или M-Кошелёк на часах и выключите «Отладку по Wi-Fi».")
 }
 
 func isAllowedRemoteURL(raw string) bool {
@@ -649,7 +667,7 @@ func secureHTTPGet(rawURL string, timeout time.Duration) (*http.Response, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "MirWalletInstaller/1.6.0")
+	req.Header.Set("User-Agent", "MirWalletInstaller/2.1.0")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -670,7 +688,7 @@ func fetchLatestWalletAPK() (string, string, error) {
 		},
 	}
 	if req, err := http.NewRequest("GET", githubLatestPage, nil); err == nil {
-		req.Header.Set("User-Agent", "MirWalletInstaller/1.6.0")
+		req.Header.Set("User-Agent", "MirWalletInstaller/2.1.0")
 		if resp, err := noRedir.Do(req); err == nil {
 			loc := resp.Header.Get("Location")
 			resp.Body.Close()

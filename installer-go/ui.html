@@ -64,9 +64,10 @@
     </div>
 
     <div id="opts-wearos" class="checks hidden">
+      <label class="chk"><input type="checkbox" id="wearWallet" checked/> Установить M-Кошелёк (скидочные карты + 14 дизайнов + автообновления)</label>
       <label class="chk"><input type="checkbox" id="wearMirPay" checked/> Установить официальный Mir Pay для часов (ru.nspk.mirpay.wear)</label>
       <label class="chk"><input type="checkbox" id="wearBattery" checked/> Применить фикс экономии батареи (RUN_ANY_IN_BACKGROUND ignore)</label>
-      <div class="hint">Работает на часах с классической отладкой по Wi-Fi (Wear OS 2 / 3). Для Samsung Galaxy Watch 4–8 и других часов на Wear OS 4 / 5 используйте официальный <strong>WearPlay</strong> (ссылка на сайте).</div>
+      <div class="hint">Работает на часах с классической отладкой по Wi-Fi (Wear OS 2 / 3). На Wear OS 4 / 5 (Galaxy Watch 4–8, Pixel Watch и др.) ставьте Mir Pay через <strong>WearPlay</strong>, а <strong>MirWalletHW3.apk</strong> можно поставить отдельно — DPI-пункты скрываются автоматически.</div>
     </div>
 
     <div class="row">
@@ -149,14 +150,14 @@ async function startInstall() {
   const body = {
     mode,
     addr,
-    installWallet: document.getElementById('hwWallet').checked,
+    installWallet: mode === 'huawei' ? document.getElementById('hwWallet').checked : document.getElementById('wearWallet').checked,
     installMirPay: mode === 'huawei' ? document.getElementById('hwMirPay').checked : document.getElementById('wearMirPay').checked,
     configurePerms: document.getElementById('hwPerms').checked,
     wearBatteryFix: document.getElementById('wearBattery').checked
   };
   const anySelected = mode === 'huawei'
     ? (body.installWallet || body.installMirPay || body.configurePerms)
-    : (body.installMirPay || body.wearBatteryFix);
+    : (body.installWallet || body.installMirPay || body.wearBatteryFix);
   if (!anySelected) { alert('Выберите хотя бы один пункт для установки'); return; }
 
   const btn = document.getElementById('btnRun');

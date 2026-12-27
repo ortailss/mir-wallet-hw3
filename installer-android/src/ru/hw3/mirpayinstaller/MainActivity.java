@@ -96,6 +96,7 @@ public final class MainActivity extends Activity {
     private CheckBox chkWallet;
     private CheckBox chkMirPhone;
     private CheckBox chkPerms;
+    private CheckBox chkWalletWear;
     private CheckBox chkMirWear;
     private CheckBox chkBattery;
     private TextView btnRun;
@@ -211,15 +212,17 @@ public final class MainActivity extends Activity {
         optsWear = new LinearLayout(this);
         optsWear.setOrientation(LinearLayout.VERTICAL);
         optsWear.setLayoutParams(optLp);
+        chkWalletWear = makeCheck("Установить M-Кошелёк (скидочные карты + 14 дизайнов)", true);
         chkMirWear = makeCheck("Установить Mir Pay для часов (ru.nspk.mirpay.wear)", true);
         chkBattery = makeCheck("Применить фикс батареи (RUN_ANY_IN_BACKGROUND)", true);
         TextView wearNote = new TextView(this);
-        wearNote.setText("Для Wear OS 4 / 5 (Galaxy Watch 4–8, Pixel Watch, Xiaomi Watch 2, OnePlus Watch 2/3) используйте официальный WearPlay из RuStore.");
+        wearNote.setText("Для Wear OS 4 / 5 (Galaxy Watch 4–8, Pixel Watch, Xiaomi Watch 2, OnePlus Watch 2/3) используйте WearPlay из RuStore; MirWalletHW3.apk тоже работает на Wear OS 4/5.");
         wearNote.setTextColor(0xFF8A99AD);
         wearNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         LinearLayout.LayoutParams wnLp = matchWrap();
         wnLp.topMargin = dp(6);
         wearNote.setLayoutParams(wnLp);
+        optsWear.addView(chkWalletWear);
         optsWear.addView(chkMirWear);
         optsWear.addView(chkBattery);
         optsWear.addView(wearNote);
@@ -423,11 +426,11 @@ public final class MainActivity extends Activity {
         sp.edit().putString("last_addr", addr).apply();
 
         final boolean isWear = wearMode;
-        final boolean doWallet = chkWallet.isChecked();
+        final boolean doWallet = isWear ? chkWalletWear.isChecked() : chkWallet.isChecked();
         final boolean doMir = isWear ? chkMirWear.isChecked() : chkMirPhone.isChecked();
         final boolean doPerms = chkPerms.isChecked();
         final boolean doBat = chkBattery.isChecked();
-        boolean anySelected = isWear ? (doMir || doBat) : (doWallet || doMir || doPerms);
+        boolean anySelected = isWear ? (doWallet || doMir || doBat) : (doWallet || doMir || doPerms);
         if (!anySelected) {
             appendLog("Выберите хотя бы один пункт для установки.");
             return;
@@ -447,6 +450,17 @@ public final class MainActivity extends Activity {
                 appendLog("Подключено! Модель: " + model + " (SDK " + sdk + ")");
 
                 if (isWear) {
+                    if (doWallet) {
+                        String[] info = fetchLatestWalletApk();
+                        streamInstallApk(adb, "M-Кошелёк " + info[1], info[0], "/data/local/tmp/mirwallet.apk",
+                                "ru.hw3.mirpaywallet", PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", false);
+                        String permOut = adb.shell("appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow");
+                        if (permOut.contains("Exception") || permOut.contains("Error")) {
+                            appendLog("ℹ Право на обновления запросится при первом обновлении на часах");
+                        } else {
+                            appendLog("✓ Разрешены обновления из M-Кошелька");
+                        }
+                    }
                     if (doMir) {
                         streamInstallApk(adb, "Mir Pay для часов", MIRPAY_WEAR_URL, "/data/local/tmp/mirpay_wear.apk",
                                 "ru.nspk.mirpay.wear", PIN_MIRPAY_CERT_SHA256, null, false);
@@ -459,7 +473,7 @@ public final class MainActivity extends Activity {
                             appendLog("✓ Фикс батареи применён");
                         }
                     }
-                    appendLog("ГОТОВО! Откройте Mir Pay на часах и выключите «Отладку по Wi-Fi».");
+                    appendLog("ГОТОВО! Откройте Mir Pay или M-Кошелёк на часах и выключите «Отладку по Wi-Fi».");
                 } else {
                     if (doWallet) {
                         String[] info = fetchLatestWalletApk();
@@ -713,7 +727,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/1.6.0");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.1.0");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -791,7 +805,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/1.5");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.1.0");
             int code = c.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 String loc = c.getHeaderField("Location");

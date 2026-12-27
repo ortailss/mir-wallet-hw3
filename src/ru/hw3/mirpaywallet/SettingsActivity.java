@@ -19,6 +19,7 @@ import android.widget.Toast;
 
 public final class SettingsActivity extends Activity implements UpdateHelper.ProgressListener {
     private Prefs prefs;
+    private boolean isWearOs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView statusLabel;
     private TextView dpiLabel;
@@ -37,6 +38,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
+        isWearOs = MirPayHelper.isWearOs(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         ScrollView scroll = new ScrollView(this);
@@ -61,14 +63,21 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         statusLabel = makeInfoText();
         root.addView(statusLabel);
 
-        // 1. Open Mir Pay in configured DPI
-        openMirBtn = makePillButton("Открыть Mir Pay", 0xFF15452F, 0xFF39E58F, v ->
-                launchMirPayWithDpi(prefs.getMirLaunchDpi()));
+        // 1. Open Mir Pay (Wear OS opens directly without DPI change; Huawei uses configured DPI)
+        openMirBtn = makePillButton("Открыть Mir Pay", 0xFF15452F, 0xFF39E58F, v -> {
+            if (isWearOs) {
+                MirPayHelper.launchMirPay(this);
+            } else {
+                launchMirPayWithDpi(prefs.getMirLaunchDpi());
+            }
+        });
         root.addView(openMirBtn);
 
-        // 2. Open Mir Pay in 160 DPI (adding/managing cards)
-        root.addView(makePillButton("Mir Pay в 160 DPI (карты)", 0xFF1E2D3D, 0xFF7CC4FF, v ->
-                launchMirPayWithDpi(160)));
+        // 2. Open Mir Pay in 160 DPI (Huawei Watch 3/4 only)
+        if (!isWearOs) {
+            root.addView(makePillButton("Mir Pay в 160 DPI (карты)", 0xFF1E2D3D, 0xFF7CC4FF, v ->
+                    launchMirPayWithDpi(160)));
+        }
 
         // 3. Default NFC Payment
         root.addView(makePillButton("Сделать Mir Pay основным NFC", 0xFF2B2412, 0xFFFFCA58, v -> {
@@ -77,35 +86,37 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             }
         }));
 
-        // 4. DPI switcher row
-        dpiLabel = makeInfoText();
-        root.addView(dpiLabel);
+        // 4. DPI switcher controls (Huawei Watch 3/4 only — hidden on Wear OS)
+        if (!isWearOs) {
+            dpiLabel = makeInfoText();
+            root.addView(dpiLabel);
 
-        LinearLayout dpiRow = new LinearLayout(this);
-        dpiRow.setOrientation(LinearLayout.HORIZONTAL);
-        dpiRow.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rowLp.topMargin = dp(4);
-        rowLp.bottomMargin = dp(6);
-        dpiRow.setLayoutParams(rowLp);
+            LinearLayout dpiRow = new LinearLayout(this);
+            dpiRow.setOrientation(LinearLayout.HORIZONTAL);
+            dpiRow.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = dp(4);
+            rowLp.bottomMargin = dp(6);
+            dpiRow.setLayoutParams(rowLp);
 
-        dpiRow.addView(makeSmallButton("160", v -> applyDpi(160)));
-        dpiRow.addView(makeSmallButton("200", v -> applyDpi(200)));
-        dpiRow.addView(makeSmallButton("Сброс", v -> resetDpi()));
-        root.addView(dpiRow);
+            dpiRow.addView(makeSmallButton("160", v -> applyDpi(160)));
+            dpiRow.addView(makeSmallButton("200", v -> applyDpi(200)));
+            dpiRow.addView(makeSmallButton("Сброс", v -> resetDpi()));
+            root.addView(dpiRow);
 
-        mirDpiBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
-            prefs.cycleMirLaunchDpi();
-            refreshLabels();
-        });
-        root.addView(mirDpiBtn);
+            mirDpiBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+                prefs.cycleMirLaunchDpi();
+                refreshLabels();
+            });
+            root.addView(mirDpiBtn);
 
-        autoResetBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
-            prefs.setAutoResetDpi(!prefs.isAutoResetDpi());
-            refreshLabels();
-        });
-        root.addView(autoResetBtn);
+            autoResetBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+                prefs.setAutoResetDpi(!prefs.isAutoResetDpi());
+                refreshLabels();
+            });
+            root.addView(autoResetBtn);
+        }
 
         // 5. Card Theme (14 popular bank designs)
         themeBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
@@ -272,13 +283,17 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         }
         statusLabel.setText(stText);
 
-        String perm = DpiHelper.hasWriteSecureSettings(this) ? "доступ есть" : "нужен pm grant";
-        dpiLabel.setText("Экран: " + DpiHelper.getCurrentDpi(this) + " DPI (" + perm + ")");
+        if (isWearOs) {
+            openMirBtn.setText("Открыть Mir Pay");
+        } else {
+            String perm = DpiHelper.hasWriteSecureSettings(this) ? "доступ есть" : "нужен pm grant";
+            dpiLabel.setText("Экран: " + DpiHelper.getCurrentDpi(this) + " DPI (" + perm + ")");
 
-        int launchDpi = prefs.getMirLaunchDpi();
-        openMirBtn.setText("Открыть Mir Pay (" + launchDpi + " DPI)");
-        mirDpiBtn.setText("DPI кнопки MIR: " + launchDpi);
-        autoResetBtn.setText("Авто-сброс DPI: " + (prefs.isAutoResetDpi() ? "Вкл" : "Выкл"));
+            int launchDpi = prefs.getMirLaunchDpi();
+            openMirBtn.setText("Открыть Mir Pay (" + launchDpi + " DPI)");
+            mirDpiBtn.setText("DPI кнопки MIR: " + launchDpi);
+            autoResetBtn.setText("Авто-сброс DPI: " + (prefs.isAutoResetDpi() ? "Вкл" : "Выкл"));
+        }
 
         Prefs.CardTheme th = prefs.getTheme();
         int idx = prefs.getThemeIndex() + 1;
@@ -302,14 +317,15 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         if ("mir".equals(active) && prog != null) {
             mirUpdateBtn.setText(prog);
         } else {
-            String mirVer = UpdateHelper.getInstalledVersion(this, MirPayHelper.MIR_PAY_PKG);
-            mirUpdateBtn.setText(mirVer != null ? ("Обновить Mir Pay (" + mirVer + ")") : "Установить Mir Pay");
+            String mirVer = UpdateHelper.getInstalledVersion(this, MirPayHelper.getMirPayPkg(this));
+            String mirTitle = isWearOs ? "Mir Pay Watch" : "Mir Pay";
+            mirUpdateBtn.setText(mirVer != null ? ("Обновить " + mirTitle + " (" + mirVer + ")") : ("Установить " + mirTitle));
         }
         if ("self".equals(active) && prog != null) {
             selfUpdateBtn.setText(prog);
         } else {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "2.0.0") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "2.1.0") + ")");
         }
     }
 

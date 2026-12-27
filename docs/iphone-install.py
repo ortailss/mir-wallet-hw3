@@ -271,7 +271,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/1.6.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.1.0"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -525,7 +525,7 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/1.6.0"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.1.0"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:
@@ -683,12 +683,17 @@ def auto_discover_adb():
 def main():
     print("=== M-Кошелёк Installer (iPhone / Python) ===")
     print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
-    print("2) Wear OS 2 / 3 (отладка IP:5555; для Wear OS 4/5 используйте WearPlay)")
+    print("2) Wear OS 2 / 3 (M-Кошелёк + Mir Pay для часов, IP:5555)")
     while True:
         choice = (input("Выберите режим [1]: ").strip() or "1")
         if choice in ("1", "2"):
             break
         print("Введите 1 или 2.")
+
+    wear_wallet = True
+    if choice == "2":
+        ans = (input("Установить M-Кошелёк (скидочные карты + 14 дизайнов)? [Y/n]: ").strip().lower() or "y")
+        wear_wallet = ans not in ("n", "no", "н", "нет")
 
     addr = ""
     while not addr:
@@ -737,6 +742,15 @@ def main():
         model = adb.shell("getprop ro.product.model")
         print(f"Подключено! Модель: {model}")
         if choice == "2":
+            if wear_wallet:
+                url, ver = latest_wallet_apk()
+                install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk",
+                            PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", False)
+                p_out = adb.shell("appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow")
+                if any(w in p_out for w in ("Exception", "Error")):
+                    print("ℹ Право на обновления запросится при первом обновлении на часах.")
+                else:
+                    print("✓ Разрешены обновления из M-Кошелька.")
             install_apk(adb, "Mir Pay для часов", MIRPAY_WEAR, "/data/local/tmp/mirpay_wear.apk",
                         PIN_MIRPAY_CERT_SHA256, "", False)
             b_out = adb.shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
@@ -744,7 +758,7 @@ def main():
                 print("ℹ Фикс RUN_ANY_IN_BACKGROUND не поддерживается на этой версии Wear OS (не критично).")
             else:
                 print("✓ Применён фикс батареи Wear OS.")
-            print("ГОТОВО! Откройте Mir Pay на часах и выключите «Отладку по Wi-Fi».")
+            print("ГОТОВО! Откройте Mir Pay или M-Кошелёк на часах и выключите «Отладку по Wi-Fi».")
         else:
             url, ver = latest_wallet_apk()
             install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk",

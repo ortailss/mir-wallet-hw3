@@ -46,7 +46,7 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     @Override
     protected void onResume() {
         super.onResume();
-        if (prefs.isDpiModified() && prefs.isAutoResetDpi()) {
+        if (!MirPayHelper.isWearOs(this) && prefs.isDpiModified() && prefs.isAutoResetDpi()) {
             DpiHelper.Result res = DpiHelper.resetDpi(this);
             if (res.ok) {
                 prefs.setDpiModified(false);
@@ -88,7 +88,7 @@ public final class MainActivity extends Activity implements WalletView.Listener 
 
     private void refreshStatus() {
         currentStatus = MirPayHelper.getStatus(this);
-        walletView.setStatus(currentStatus, prefs.isDpiModified());
+        walletView.setStatus(currentStatus, !MirPayHelper.isWearOs(this) && prefs.isDpiModified());
     }
 
     private void startCountdown() {
@@ -131,7 +131,7 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     @Override
     public void onStatusTap() {
         vibrateShort(25);
-        if (prefs.isDpiModified()) {
+        if (!MirPayHelper.isWearOs(this) && prefs.isDpiModified()) {
             DpiHelper.Result res = DpiHelper.resetDpi(this);
             if (res.ok) {
                 prefs.setDpiModified(false);
@@ -178,6 +178,10 @@ public final class MainActivity extends Activity implements WalletView.Listener 
             return;
         }
         stopCountdown();
+        if (MirPayHelper.isWearOs(this)) {
+            MirPayHelper.launchMirPay(this);
+            return;
+        }
         int targetDpi = prefs.getMirLaunchDpi();
         DpiHelper.Result res = DpiHelper.setDpi(this, targetDpi);
         if (res.ok) {

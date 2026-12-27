@@ -15,7 +15,8 @@ import android.widget.Toast;
 import java.util.List;
 
 public final class MirPayHelper {
-    public static final String MIR_PAY_PKG = "ru.nspk.mirpay";
+    public static final String MIR_PAY_PHONE_PKG = "ru.nspk.mirpay";
+    public static final String MIR_PAY_WEAR_PKG = "ru.nspk.mirpay.wear";
 
     public enum Status {
         READY,
@@ -25,18 +26,37 @@ public final class MirPayHelper {
         NOT_DEFAULT_PAYMENT
     }
 
-    public static boolean isMirPayInstalled(Context ctx) {
+    public static boolean isPackageInstalled(Context ctx, String pkg) {
         try {
-            ctx.getPackageManager().getPackageInfo(MIR_PAY_PKG, 0);
+            ctx.getPackageManager().getPackageInfo(pkg, 0);
             return true;
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
     }
 
+    /**
+     * Returns true on Google Wear OS watches (Wear OS 2/3/4/5 declare FEATURE_WATCH
+     * and use ru.nspk.mirpay.wear). Huawei Watch 3/4 (HarmonyOS) returns false.
+     */
+    public static boolean isWearOs(Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_WATCH)
+                || isPackageInstalled(ctx, MIR_PAY_WEAR_PKG);
+    }
+
+    public static String getMirPayPkg(Context ctx) {
+        return isWearOs(ctx) ? MIR_PAY_WEAR_PKG : MIR_PAY_PHONE_PKG;
+    }
+
+    public static boolean isMirPayInstalled(Context ctx) {
+        return isPackageInstalled(ctx, getMirPayPkg(ctx));
+    }
+
     public static ComponentName findMirPayHceService(Context ctx) {
+        String pkg = getMirPayPkg(ctx);
         Intent intent = new Intent(HostApduService.SERVICE_INTERFACE);
-        intent.setPackage(MIR_PAY_PKG);
+        intent.setPackage(pkg);
         List<ResolveInfo> list = ctx.getPackageManager().queryIntentServices(intent, 0);
         if (list != null && !list.isEmpty()) {
             ResolveInfo ri = list.get(0);
@@ -66,16 +86,17 @@ public final class MirPayHelper {
                     return Status.NOT_DEFAULT_PAYMENT;
                 }
             } catch (Throwable ignored) {
-                // Some HarmonyOS builds restrict querying; assume ready if NFC is on.
+                // Some HarmonyOS/Wear builds restrict querying; assume ready if NFC is on.
             }
         }
         return Status.READY;
     }
 
     public static boolean launchMirPay(Context ctx) {
-        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(MIR_PAY_PKG);
+        String pkg = getMirPayPkg(ctx);
+        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
         if (launch == null) {
-            Toast.makeText(ctx, "Установите Mir Pay (ru.nspk.mirpay)", Toast.LENGTH_LONG).show();
+            Toast.makeText(ctx, "Установите Mir Pay (" + pkg + ")", Toast.LENGTH_LONG).show();
             return false;
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -94,7 +115,7 @@ public final class MirPayHelper {
             Toast.makeText(activity, "Mir Pay не установлен или не найден HCE-сервис", Toast.LENGTH_LONG).show();
             return false;
         }
-        if (DpiHelper.hasWriteSecureSettings(activity)) {
+        if (!isWearOs(activity) && DpiHelper.hasWriteSecureSettings(activity)) {
             try {
                 Settings.Secure.putString(
                         activity.getContentResolver(),
@@ -135,6 +156,6 @@ public final class MirPayHelper {
             } catch (Throwable ignored) {
             }
         }
-        Toast.makeText(ctx, "Откройте Настройки → Другие подключения → NFC на часах", Toast.LENGTH_LONG).show();
+        Toast.makeText(ctx, "Откройте Настройки → Подключения → NFC на часах", Toast.LENGTH_LONG).show();
     }
 }
