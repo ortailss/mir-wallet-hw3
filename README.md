@@ -64,13 +64,19 @@
 ## Структура репозитория
 
 ```text
-src/                 # M-Кошелёк 2.1 для часов (Huawei Watch 3/4 + Wear OS, чистый Android SDK, ~95 КБ APK)
+src/                 # M-Кошелёк 2.2 для часов (Huawei Watch 3/4 + Wear OS, чистый Android SDK, ~101 КБ APK)
 res/                 # Иконки, темы и встроенный веб-редактор скидочных карт (res/raw/loyalty_editor.html)
 build.sh             # Сборка и подпись MirWalletHW3.apk (aapt2 + javac + d8 + apksigner)
 installer-go/        # Кроссплатформенный 1-файловый установщик на Go с локальным веб-интерфейсом
 installer-android/   # Android-установщик MirPayWatchInstaller.apk со встроенным Wi-Fi ADB
 docs/                # Сайт GitHub Pages и скрипт установки для iPhone (a-Shell)
 ```
+
+---
+
+## Другой наш проект для часов
+
+🎵 **[W-Music](https://ortailss.github.io/w-music/)** ([GitHub](https://github.com/ortailss/w-music)) — автономный офлайн-плеер для **Huawei Watch 3/4** и **Wear OS**: Яндекс Музыка («Моя волна», плейлисты, кэш треков в память часов, вход по QR), Navidrome / Subsonic, SoundCloud и загрузка MP3 по Wi-Fi.
 
 ---
 
