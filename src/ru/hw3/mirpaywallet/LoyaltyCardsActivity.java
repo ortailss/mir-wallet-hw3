@@ -50,6 +50,8 @@ public final class LoyaltyCardsActivity extends Activity {
     private TextView syncCountView;
     private Bitmap activeBitmap;
     private float downX, downY;
+    private float swipeStartX, swipeStartY;
+    private boolean swipeTracking = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,6 +80,34 @@ public final class LoyaltyCardsActivity extends Activity {
         stopWebServer();
         recycleBitmap();
         super.onDestroy();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        int act = ev.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) {
+            swipeStartX = ev.getX();
+            swipeStartY = ev.getY();
+            swipeTracking = true;
+        } else if (act == MotionEvent.ACTION_CANCEL) {
+            swipeTracking = false;
+        } else if (act == MotionEvent.ACTION_UP && swipeTracking) {
+            swipeTracking = false;
+            float dx = ev.getX() - swipeStartX;
+            float dy = ev.getY() - swipeStartY;
+            int size = Math.min(getScreenW(), getScreenH());
+            if (dx > size * 0.24f && Math.abs(dy) < size * 0.22f) {
+                // Cancel any pressed child button so swipe-back never triggers a tile click
+                MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                vibrateShort(20);
+                onBackPressed();
+                return true;
+            }
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override

@@ -35,7 +35,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "2.2.0",
+      "softwareVersion": "2.2.1",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -213,12 +213,32 @@
   .w-cbtn{width:34px;height:34px;border-radius:50%;background:#181d25;border:1px solid rgba(255,255,255,.16);display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
   .w-cbtn.mir{font-size:10px;color:var(--w-accent,#8ab4f8)}
   .w-timer{font-size:18px;font-weight:800;color:#fff;min-width:38px;text-align:center}
-  .w-hint{position:relative;z-index:2;font-size:9px;color:rgba(46,229,140,.85);font-weight:700;margin-top:-6px}
-  .watch-screen.loyalty-mode{background:#fff;justify-content:center;gap:8px;padding:22px 14px}
+  .w-hint{position:relative;z-index:2;font-size:9px;color:rgba(46,229,140,.85);font-weight:700;margin-top:-6px;cursor:pointer}
+  .w-hint:hover{color:#2ee58c}
+  .watch-screen.loyalty-list{background:#000;justify-content:flex-start;gap:6px;padding:24px 20px 14px}
+  .w-ll-title{font-size:13px;font-weight:800;color:#fff;line-height:1.1;margin-top:2px}
+  .w-ll-sub{font-size:8.5px;color:#8a99ad;margin-bottom:2px}
+  .w-lpill{
+    width:100%;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 10px;
+    font-size:11.5px;font-weight:800;color:#fff;text-align:center;cursor:pointer;
+    transition:transform .12s,filter .12s;font-family:inherit;line-height:1.15;
+  }
+  .w-lpill:hover{transform:scale(1.025);filter:brightness(1.08)}
+  .w-lpill.add{
+    background:#102b1f;color:#2ee58c;border-color:rgba(46,229,140,.45);
+    font-size:9.5px;padding:7px 10px;margin-top:2px;width:86%;
+  }
+  .watch-screen.loyalty-mode{background:#fff;justify-content:center;gap:8px;padding:22px 14px;cursor:pointer}
   .w-lbadge{background:#e30613;color:#fff;font-size:11px;font-weight:800;padding:3px 12px;border-radius:999px}
   .w-lbars{width:206px;height:78px;background:#fff;display:flex;align-items:center;justify-content:center}
   .w-lnum{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:800;color:#111;letter-spacing:.03em}
   .w-lhint{font-size:9.5px;color:#66707f}
+  .watch-screen.loyalty-qr{background:#000;justify-content:center;gap:7px;padding:20px 16px}
+  .w-qr-title{font-size:11.5px;font-weight:800;color:#fff}
+  .w-qr-box{width:112px;height:112px;background:#fff;border-radius:10px;padding:7px;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .w-qr-cnt{font-size:10.5px;font-weight:800;color:#2ee58c}
+  .w-qr-done{border:1px solid rgba(255,255,255,.22);background:#1d222b;color:#fff;border-radius:999px;padding:5px 22px;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit}
+  .w-qr-done:hover{border-color:var(--accent)}
   .mode-switch{display:inline-flex;background:#121822;border:1px solid var(--line2);border-radius:999px;padding:3px;gap:4px}
   .mode-switch button{border:none;background:transparent;color:var(--muted);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
   .mode-switch button.active{background:var(--accent);color:#042012}
@@ -369,7 +389,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.2.0 · Huawei + Wear OS</span></div>
+      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.2.1 · Huawei + Wear OS</span></div>
       <h1>Полноценный кошелёк на часах: <span class="nw">Mir&nbsp;Pay</span> + скидочные карты</h1>
       <p class="lead">
         Выходите в&nbsp;магазин или&nbsp;на&nbsp;пробежку без&nbsp;телефона: <strong>M-Кошелёк&nbsp;2.2</strong> объединяет оплату <span class="nw">Mir&nbsp;Pay</span> и&nbsp;ваши бонусные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и&nbsp;ещё 25+ сетей) на&nbsp;<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> и&nbsp;<span class="nw">Wear&nbsp;OS</span> — с&nbsp;установкой за&nbsp;2&nbsp;минуты без&nbsp;Bugjaeger.
@@ -419,11 +439,20 @@
             <div class="w-timer">45с</div>
             <div class="w-cbtn mir">MIR</div>
           </div>
-          <div class="w-hint">▲ карты (3)</div>
+          <div class="w-hint" onclick="setWatchPreview('loyalty')" title="Открыть скидочные карты">▲ карты (3)</div>
         </div>
 
-        <div class="watch-screen loyalty-mode hidden" id="watchLoyaltyScreen">
-          <div class="w-lbadge">Пятёрочка</div>
+        <div class="watch-screen loyalty-list hidden" id="watchLoyaltyList">
+          <div class="w-ll-title">Скидочные карты</div>
+          <div class="w-ll-sub">Нажмите на карту для сканера</div>
+          <button type="button" class="w-lpill" style="background:#e60023" onclick="openLoyaltyCard(0)">Магнит</button>
+          <button type="button" class="w-lpill" style="background:#e30613" onclick="openLoyaltyCard(1)">Пятёрочка</button>
+          <button type="button" class="w-lpill" style="background:#1ca849" onclick="openLoyaltyCard(2)">ВкусВилл</button>
+          <button type="button" class="w-lpill add" onclick="setLoyaltyTab('qr')">+ Добавить / Изменить (QR)</button>
+        </div>
+
+        <div class="watch-screen loyalty-mode hidden" id="watchLoyaltyCode" onclick="setWatchPreview('pay')" title="Нажмите, чтобы вернуться к оплате NFC">
+          <div class="w-lbadge" id="wLBadge">Магнит</div>
           <div class="w-lbars">
             <svg viewBox="0 0 180 68" width="198" height="74" aria-label="Пример штрихкода Code 128">
               <rect width="180" height="68" fill="#fff"/>
@@ -442,14 +471,26 @@
               </g>
             </svg>
           </div>
-          <div class="w-lnum">7789 7771 3598 0949</div>
+          <div class="w-lnum" id="wLNum">7005 1842 9304 5120</div>
           <div class="w-lhint">тап — к оплате NFC</div>
+        </div>
+
+        <div class="watch-screen loyalty-qr hidden" id="watchLoyaltyQr">
+          <div class="w-qr-title">Сканируйте телефоном</div>
+          <div class="w-qr-box" aria-label="Пример QR-кода для добавления карт">
+            <svg viewBox="0 0 21 21" width="98" height="98" shape-rendering="crispEdges">
+              <rect width="21" height="21" fill="#fff"/>
+              <path fill="#000" d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zM14 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zM0 14h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zM9 1h2v2H9zm3 1h1v3h-1zM8 4h2v2H8zm3 3h2v2h-2zM1 9h3v1H1zm5 0h2v2H6zm4 1h2v3h-2zm4-1h3v1h-3zm4 1h2v2h-2zM2 11h2v2H2zm6 2h2v2H8zm5 0h2v2h-2zm4 1h3v2h-3zM9 16h3v2H9zm4 1h2v3h-2zm3 1h2v2h-2zm-7 1h2v2H9z"/>
+            </svg>
+          </div>
+          <div class="w-qr-cnt">Карт на часах: 3</div>
+          <button type="button" class="w-qr-done" onclick="setLoyaltyTab('list')">Готово</button>
         </div>
       </div>
 
       <div class="mode-switch" aria-label="Режим превью часов">
         <button class="active" id="pm-pay" onclick="setWatchPreview('pay')">💳 Оплата NFC</button>
-        <button id="pm-loy" onclick="setWatchPreview('loyalty')">🏷 Скидочная карта</button>
+        <button id="pm-loy" onclick="setWatchPreview('loyalty')">🏷 Скидочные карты</button>
       </div>
 
       <div class="swatches" id="cardSwatches" aria-label="Примерка дизайна карты">
@@ -461,6 +502,12 @@
         <button class="sw" onclick="setCard(5,this)">Ozon</button>
         <button class="sw" onclick="setCard(6,this)">Яндекс</button>
         <button class="sw" onclick="setCard(7,this)">Altyn</button>
+      </div>
+
+      <div class="swatches hidden" id="loyaltySwatches" aria-label="Экраны скидочных карт">
+        <button class="sw active" id="lt-list" onclick="setLoyaltyTab('list')">Список карт</button>
+        <button class="sw" id="lt-code" onclick="setLoyaltyTab('code')">Штрихкод</button>
+        <button class="sw" id="lt-qr" onclick="setLoyaltyTab('qr')">Добавить по QR</button>
       </div>
     </div>
   </section>
@@ -750,7 +797,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('b0c65a65a45e996b82f43196ea6c2151f12be6a67836c8d4dadc5e2ea9286b28','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.2.0/iphone-install.py')"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('b0c65a65a45e996b82f43196ea6c2151f12be6a67836c8d4dadc5e2ea9286b28','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.2.1/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>
@@ -1020,13 +1067,46 @@ const CARDS = [
   {title:'ALTYN', sub:'Altyn Wallet', c1:'#ffd426', c2:'#e0a200', acc:'#ffd426', glow:'rgba(255,212,38,.26)', stripe:'rgba(24,24,27,.82)', dark:true}
 ];
 
+const LOYALTY_DEMO = [
+  {name:'Магнит', color:'#e60023', num:'7005 1842 9304 5120'},
+  {name:'Пятёрочка', color:'#e30613', num:'7789 7771 3598 0949'},
+  {name:'ВкусВилл', color:'#1ca849', num:'VV 4829 1037'}
+];
+let curLoyaltyTab = 'list';
+
 function setWatchPreview(mode) {
   const isPay = mode === 'pay';
   document.getElementById('watchPayScreen').classList.toggle('hidden', !isPay);
-  document.getElementById('watchLoyaltyScreen').classList.toggle('hidden', isPay);
   document.getElementById('cardSwatches').classList.toggle('hidden', !isPay);
+  document.getElementById('loyaltySwatches').classList.toggle('hidden', isPay);
   document.getElementById('pm-pay').classList.toggle('active', isPay);
   document.getElementById('pm-loy').classList.toggle('active', !isPay);
+  if (isPay) {
+    document.getElementById('watchLoyaltyList').classList.add('hidden');
+    document.getElementById('watchLoyaltyCode').classList.add('hidden');
+    document.getElementById('watchLoyaltyQr').classList.add('hidden');
+  } else {
+    setLoyaltyTab('list');
+  }
+}
+
+function setLoyaltyTab(tab) {
+  curLoyaltyTab = tab;
+  document.getElementById('watchLoyaltyList').classList.toggle('hidden', tab !== 'list');
+  document.getElementById('watchLoyaltyCode').classList.toggle('hidden', tab !== 'code');
+  document.getElementById('watchLoyaltyQr').classList.toggle('hidden', tab !== 'qr');
+  ['list', 'code', 'qr'].forEach(t => {
+    document.getElementById('lt-' + t).classList.toggle('active', t === tab);
+  });
+}
+
+function openLoyaltyCard(idx) {
+  const c = LOYALTY_DEMO[idx] || LOYALTY_DEMO[0];
+  const badge = document.getElementById('wLBadge');
+  badge.textContent = c.name;
+  badge.style.background = c.color;
+  document.getElementById('wLNum').textContent = c.num;
+  setLoyaltyTab('code');
 }
 
 function setCard(idx, btn) {
@@ -1044,7 +1124,7 @@ function setCard(idx, btn) {
   m.style.setProperty('--w-chip', c.dark ? 'linear-gradient(135deg,#e2e6ec,#adb5c2)' : 'linear-gradient(135deg,#f5d676,#c99f33)');
   document.getElementById('wBank').textContent = c.title;
   document.getElementById('wSub').textContent = c.sub;
-  document.querySelectorAll('.sw').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#cardSwatches .sw').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
 }
 
