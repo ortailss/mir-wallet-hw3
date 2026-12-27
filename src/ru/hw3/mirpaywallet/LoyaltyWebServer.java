@@ -238,6 +238,19 @@ public final class LoyaltyWebServer {
                 store.move(req.optString("id", ""), req.optInt("delta", 0));
                 notifyChanged();
                 sendBytes(out, 200, "application/json; charset=utf-8", "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
+            } else if ("/api/reorder".equals(path)) {
+                JSONArray arr = req.optJSONArray("ids");
+                java.util.List<String> ids = new java.util.ArrayList<>();
+                if (arr != null) {
+                    int limit = Math.min(arr.length(), LoyaltyStore.MAX_CARDS);
+                    for (int i = 0; i < limit; i++) {
+                        String id = arr.optString(i, "");
+                        if (!id.isEmpty()) ids.add(id);
+                    }
+                }
+                store.reorder(ids);
+                notifyChanged();
+                sendBytes(out, 200, "application/json; charset=utf-8", "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
             } else if ("/api/import".equals(path)) {
                 JSONArray arr = req.optJSONArray("cards");
                 boolean replace = req.optBoolean("replace", false);

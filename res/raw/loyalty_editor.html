@@ -39,9 +39,14 @@
   .btn.danger{background:#2c1317;color:#ff8a8a;border-color:#57232b}
   .color-row{display:flex;align-items:center;gap:8px;margin-top:8px}
   .color-dot{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;flex-shrink:0}
-  .list{display:flex;flex-direction:column;gap:8px}
-  .item{background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:11px 12px;display:flex;align-items:center;gap:10px}
-  .swatch{width:14px;height:40px;border-radius:7px;flex-shrink:0}
+  .list{display:flex;flex-direction:column;gap:8px;position:relative}
+  .item{background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:11px 10px;display:flex;align-items:center;gap:9px;transition:border-color .15s,box-shadow .15s}
+  .item.dragging{position:relative;z-index:20;border-color:var(--accent);background:#12231c;box-shadow:0 12px 30px rgba(0,0,0,.6);transition:none;opacity:.96}
+  .drag-handle{width:28px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0;border-radius:8px}
+  .drag-handle:active{cursor:grabbing;color:var(--accent);background:rgba(46,229,140,.10)}
+  .drag-hint{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+  .reorder-status{font-size:12px;color:var(--accent);margin-left:8px;font-weight:700;text-transform:none;letter-spacing:0}
+  .swatch{width:12px;height:38px;border-radius:6px;flex-shrink:0}
   .meta{flex:1;min-width:0}
   .meta b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .meta span{display:block;font-size:12px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -99,7 +104,8 @@
   </div>
 
   <div class="panel">
-    <div class="sec-title">Карты на часах (<span id="cardCount">0</span>)</div>
+    <div class="sec-title">Карты на часах (<span id="cardCount">0</span>)<span class="reorder-status" id="reorderStatus"></span></div>
+    <div class="drag-hint hidden" id="dragHint">Потяните за <strong>⋮⋮</strong>, чтобы изменить порядок карт на часах</div>
     <div class="list" id="cardList"></div>
     <div class="tools">
       <button class="btn sec sm" type="button" onclick="exportJson()">⬇ Сохранить бэкап (JSON)</button>
@@ -504,15 +510,122 @@ async function delCard(id, name) {
   }
 }
 
-async function moveCard(id, delta) {
+let reorderTimer = null;
+function showReorderStatus(text) {
+  const el = document.getElementById('reorderStatus');
+  if (!el) return;
+  el.textContent = text;
+  if (reorderTimer) clearTimeout(reorderTimer);
+  if (text) reorderTimer = setTimeout(() => { el.textContent = ''; }, 2000);
+}
+
+async function saveOrder(orderedIds) {
+  showReorderStatus('Сохраняем...');
   try {
-    await api('/api/move', { id, delta });
+    await api('/api/reorder', { ids: orderedIds });
+    const byId = new Map(cards.map(c => [c.id, c]));
+    cards = orderedIds.map(id => byId.get(id)).filter(Boolean);
+    showReorderStatus('✓ Порядок обновлён на часах');
+  } catch (e) {
+    showReorderStatus('');
+    showMsg('err', 'Не удалось сохранить порядок: ' + e.message);
     await loadCards();
-  } catch (e) {}
+  }
+}
+
+function attachDrag(handle, row, box) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    if (box.children.length < 2) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+
+    const startOrder = Array.from(box.children).map(el => el.dataset.id);
+    let anchorY = e.clientY;
+    let moved = false;
+    row.classList.add('dragging');
+
+    const onMove = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      ev.preventDefault();
+      let dy = ev.clientY - anchorY;
+      if (Math.abs(dy) > 3) moved = true;
+      row.style.transform = 'translate3d(0,' + dy + 'px,0)';
+
+      // Auto-scroll page gently near viewport edges
+      if (ev.clientY < 70) window.scrollBy(0, -8);
+      else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 8);
+
+      const curRect = row.getBoundingClientRect();
+      const midY = curRect.top + curRect.height / 2;
+      const items = Array.from(box.children);
+      const curIdx = items.indexOf(row);
+
+      if (curIdx > 0) {
+        const prev = items[curIdx - 1];
+        const prevRect = prev.getBoundingClientRect();
+        if (midY < prevRect.top + prevRect.height / 2) {
+          const beforeTop = row.offsetTop;
+          box.insertBefore(row, prev);
+          const shift = row.offsetTop - beforeTop;
+          anchorY += shift;
+          row.style.transform = 'translate3d(0,' + (ev.clientY - anchorY) + 'px,0)';
+          return;
+        }
+      }
+      if (curIdx < items.length - 1) {
+        const next = items[curIdx + 1];
+        const nextRect = next.getBoundingClientRect();
+        if (midY > nextRect.top + nextRect.height / 2) {
+          const beforeTop = row.offsetTop;
+          box.insertBefore(next, row);
+          const shift = row.offsetTop - beforeTop;
+          anchorY += shift;
+          row.style.transform = 'translate3d(0,' + (ev.clientY - anchorY) + 'px,0)';
+        }
+      }
+    };
+
+    const onEnd = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onEnd);
+      handle.removeEventListener('pointercancel', onEnd);
+      try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+      row.classList.remove('dragging');
+      row.style.transform = '';
+
+      if (!moved) return;
+      const newOrder = Array.from(box.children).map(el => el.dataset.id);
+      const changed = newOrder.some((id, i) => id !== startOrder[i]);
+      if (changed) saveOrder(newOrder);
+    };
+
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd);
+    handle.addEventListener('pointercancel', onEnd);
+  });
+
+  handle.addEventListener('keydown', (e) => {
+    const idx = cards.findIndex(c => c.id === row.dataset.id);
+    if (idx < 0) return;
+    if (e.key === 'ArrowUp' && idx > 0) {
+      e.preventDefault();
+      const ids = cards.map(c => c.id);
+      [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]];
+      saveOrder(ids).then(renderCards);
+    } else if (e.key === 'ArrowDown' && idx < cards.length - 1) {
+      e.preventDefault();
+      const ids = cards.map(c => c.id);
+      [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]];
+      saveOrder(ids).then(renderCards);
+    }
+  });
 }
 
 function renderCards() {
   document.getElementById('cardCount').textContent = String(cards.length);
+  document.getElementById('dragHint').classList.toggle('hidden', cards.length < 2);
   const box = document.getElementById('cardList');
   box.textContent = '';
   if (!cards.length) {
@@ -522,9 +635,23 @@ function renderCards() {
     box.appendChild(d);
     return;
   }
-  cards.forEach((c, idx) => {
+  cards.forEach((c) => {
     const row = document.createElement('div');
     row.className = 'item';
+    row.dataset.id = c.id;
+
+    if (cards.length > 1) {
+      const handle = document.createElement('div');
+      handle.className = 'drag-handle';
+      handle.textContent = '⋮⋮';
+      handle.title = 'Перетащите, чтобы изменить порядок';
+      handle.tabIndex = 0;
+      handle.setAttribute('role', 'button');
+      handle.setAttribute('aria-label', 'Изменить порядок ' + c.name);
+      attachDrag(handle, row, box);
+      row.appendChild(handle);
+    }
+
     const sw = document.createElement('div');
     sw.className = 'swatch';
     sw.style.background = c.color || '#1F2B3D';
@@ -542,25 +669,15 @@ function renderCards() {
 
     const acts = document.createElement('div');
     acts.className = 'acts';
-    if (idx > 0) {
-      const up = document.createElement('button');
-      up.className = 'btn sec sm'; up.textContent = '↑';
-      up.onclick = () => moveCard(c.id, -1);
-      acts.appendChild(up);
-    }
-    if (idx < cards.length - 1) {
-      const dn = document.createElement('button');
-      dn.className = 'btn sec sm'; dn.textContent = '↓';
-      dn.onclick = () => moveCard(c.id, 1);
-      acts.appendChild(dn);
-    }
     const ed = document.createElement('button');
     ed.className = 'btn sec sm'; ed.textContent = '✎';
+    ed.title = 'Редактировать';
     ed.onclick = () => startEdit(c);
     acts.appendChild(ed);
 
     const rm = document.createElement('button');
     rm.className = 'btn danger sm'; rm.textContent = '✕';
+    rm.title = 'Удалить';
     rm.onclick = () => delCard(c.id, c.name);
     acts.appendChild(rm);
 

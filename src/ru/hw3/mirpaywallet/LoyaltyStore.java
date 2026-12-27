@@ -145,6 +145,26 @@ public final class LoyaltyStore {
         return true;
     }
 
+    public synchronized boolean reorder(List<String> orderedIds) throws Exception {
+        if (orderedIds == null || orderedIds.isEmpty()) return false;
+        List<Card> items = list();
+        if (items.size() <= 1) return false;
+        java.util.Map<String, Card> byId = new java.util.LinkedHashMap<>();
+        for (Card c : items) {
+            byId.put(c.id, c);
+        }
+        List<Card> reordered = new ArrayList<>(items.size());
+        for (String id : orderedIds) {
+            if (id == null) continue;
+            Card c = byId.remove(id);
+            if (c != null) reordered.add(c);
+        }
+        // Preserve any cards not mentioned in orderedIds (prevents accidental loss)
+        reordered.addAll(byId.values());
+        save(reordered);
+        return true;
+    }
+
     public synchronized int importJson(JSONArray arr, boolean replace) throws Exception {
         if (arr == null) throw new IllegalArgumentException("Пустой список карт");
         List<Card> items = replace ? new ArrayList<>() : list();
