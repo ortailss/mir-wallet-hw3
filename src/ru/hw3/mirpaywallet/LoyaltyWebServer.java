@@ -100,15 +100,16 @@ public final class LoyaltyWebServer {
         lastActivityMs = System.currentTimeMillis();
 
         workers = new ThreadPoolExecutor(
-                2, 2, 30L, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(8),
+                4, 8, 30L, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(16),
                 r -> {
                     Thread t = new Thread(r, "LoyaltyWebWorker");
                     t.setDaemon(true);
                     return t;
                 });
 
-        acceptThread = new Thread(this::acceptLoop, "LoyaltyWebAccept");
+        final ServerSocket ss = serverSocket;
+        acceptThread = new Thread(() -> acceptLoop(ss), "LoyaltyWebAccept");
         acceptThread.setDaemon(true);
         acceptThread.start();
         return accessUrl;
@@ -145,18 +146,21 @@ public final class LoyaltyWebServer {
         }
     }
 
-    private void acceptLoop() {
+    private void acceptLoop(final ServerSocket ss) {
+        if (ss == null) return;
         try {
-            serverSocket.setSoTimeout(3000);
+            ss.setSoTimeout(3000);
         } catch (IOException ignored) {
         }
+        int consecutiveErrors = 0;
         while (running) {
             if (System.currentTimeMillis() - lastActivityMs > IDLE_TIMEOUT_MS) {
                 stopInternal("Сессия завершена по таймауту (10 мин)");
                 break;
             }
             try {
-                Socket s = serverSocket.accept();
+                Socket s = ss.accept();
+                consecutiveErrors = 0;
                 if (!isPrivateLanPeer(s.getInetAddress())) {
                     try {
                         s.close();
@@ -164,7 +168,6 @@ public final class LoyaltyWebServer {
                     }
                     continue;
                 }
-                lastActivityMs = System.currentTimeMillis();
                 activeSockets.add(s);
                 try {
                     ExecutorService pool = workers;
@@ -182,8 +185,18 @@ public final class LoyaltyWebServer {
                     }
                 }
             } catch (java.net.SocketTimeoutException ignored) {
+                consecutiveErrors = 0;
             } catch (IOException e) {
-                if (!running) break;
+                if (!running || ss.isClosed()) break;
+                if (++consecutiveErrors >= 5) {
+                    stopInternal("Wi-Fi отключён");
+                    break;
+                }
+                try {
+                    Thread.sleep(200L);
+                } catch (InterruptedException ie) {
+                    break;
+                }
             }
         }
     }
@@ -191,12 +204,13 @@ public final class LoyaltyWebServer {
     private void handleClient(Socket sock) {
         try (Socket s = sock) {
             long deadline = System.currentTimeMillis() + REQUEST_DEADLINE_MS;
-            s.setSoTimeout(10_000);
+            // Short initial timeout so idle browser preconnect sockets release workers quickly
+            s.setSoTimeout(2500);
             BufferedInputStream in = new BufferedInputStream(s.getInputStream());
             OutputStream out = s.getOutputStream();
 
             try {
-                processRequest(in, out, deadline);
+                processRequest(s, in, out, deadline);
             } catch (IllegalArgumentException | IllegalStateException | org.json.JSONException e) {
                 String msg = e.getMessage() != null ? e.getMessage() : "Bad request";
                 sendText(out, 400, msg);
@@ -212,9 +226,10 @@ public final class LoyaltyWebServer {
         }
     }
 
-    private void processRequest(BufferedInputStream in, OutputStream out, long deadline) throws Exception {
+    private void processRequest(Socket s, BufferedInputStream in, OutputStream out, long deadline) throws Exception {
         String reqLine = readLine(in, 4096, deadline);
         if (reqLine == null || reqLine.isEmpty()) return;
+        s.setSoTimeout((int) Math.max(1000L, Math.min(10_000L, deadline - System.currentTimeMillis())));
         String[] parts = reqLine.split(" ");
         if (parts.length < 2) {
             sendText(out, 400, "Bad request line");

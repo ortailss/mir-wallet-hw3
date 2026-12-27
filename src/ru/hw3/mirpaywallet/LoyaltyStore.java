@@ -214,6 +214,8 @@ public final class LoyaltyStore {
         }
         synchronized (LOCK) {
             List<Card> items = replace ? new ArrayList<>() : readListStrict();
+            java.util.Set<String> usedIds = new java.util.HashSet<>();
+            for (Card ex : items) usedIds.add(ex.id);
             int added = 0;
             for (Card c : incoming) {
                 if (items.size() >= MAX_CARDS) break;
@@ -225,7 +227,11 @@ public final class LoyaltyStore {
                     }
                 }
                 if (!dup) {
-                    items.add(c);
+                    Card toAdd = usedIds.contains(c.id)
+                            ? new Card("", c.name, c.code, c.format, c.bgColor, c.darkText)
+                            : c;
+                    usedIds.add(toAdd.id);
+                    items.add(toAdd);
                     added++;
                 }
             }

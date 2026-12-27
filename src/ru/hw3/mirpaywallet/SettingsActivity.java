@@ -325,7 +325,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             selfUpdateBtn.setText(prog);
         } else {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "2.2.3") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "2.2.4") + ")");
         }
     }
 

@@ -253,7 +253,7 @@ def parse_private_target(raw: str):
 
 def is_allowed_url(u: str) -> bool:
     try:
-        p = urllib.parse.urlparse(u)
+        p = urllib.parse.urlsplit(u)
     except Exception:
         return False
     if p.scheme.lower() != "https" or p.username is not None or p.password is not None:
@@ -294,7 +294,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.3"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.4"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -358,13 +358,61 @@ def parse_axml_package(buf: bytes) -> str:
     return ""
 
 
+def _der_read_tlv(buf: bytes, pos: int):
+    if pos >= len(buf):
+        raise RuntimeError("Повреждён DER сертификата")
+    tag = buf[pos]
+    pos += 1
+    if pos >= len(buf):
+        raise RuntimeError("Повреждён DER сертификата")
+    first = buf[pos]
+    pos += 1
+    if first < 0x80:
+        length = first
+    else:
+        nbytes = first & 0x7F
+        if nbytes == 0 or nbytes > 4 or pos + nbytes > len(buf):
+            raise RuntimeError("Повреждённая длина DER сертификата")
+        length = int.from_bytes(buf[pos : pos + nbytes], "big")
+        pos += nbytes
+    val_end = pos + length
+    if val_end > len(buf):
+        raise RuntimeError("Усечённый DER сертификата")
+    return tag, pos, val_end
+
+
+def extract_cert_spki(cert_der: bytes) -> bytes:
+    """Extract exact SubjectPublicKeyInfo DER bytes from an X.509 certificate without external deps."""
+    tag, val_s, val_e = _der_read_tlv(cert_der, 0)
+    if tag != 0x30:
+        raise RuntimeError("Некорректный X.509 Certificate")
+    # First element of Certificate is TBSCertificate (SEQUENCE 0x30)
+    tag, tbs_s, tbs_e = _der_read_tlv(cert_der, val_s)
+    if tag != 0x30 or tbs_e > val_e:
+        raise RuntimeError("Некорректный TBSCertificate")
+    pos = tbs_s
+    # Optional [0] EXPLICIT version (tag 0xA0)
+    t, _, nxt = _der_read_tlv(cert_der, pos)
+    if t == 0xA0:
+        pos = nxt
+    # Skip 5 fields: serialNumber, signature, issuer, validity, subject
+    for _ in range(5):
+        _, _, pos = _der_read_tlv(cert_der, pos)
+    spki_start = pos
+    t, _, spki_end = _der_read_tlv(cert_der, spki_start)
+    if t != 0x30 or spki_end > tbs_e:
+        raise RuntimeError("Не найден SubjectPublicKeyInfo в сертификате")
+    return cert_der[spki_start:spki_end]
+
+
 def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
     """Verify ZIP structure, AndroidManifest.xml packageName, and strict APK Signing Block v2/v3 cert[0] + public_key."""
     with zipfile.ZipFile(apk_path, "r") as zf:
         if "AndroidManifest.xml" not in zf.namelist():
             raise RuntimeError("APK не содержит AndroidManifest.xml")
         if expected_pkg:
-            manifest = zf.read("AndroidManifest.xml")[: 512 * 1024]
+            with zf.open("AndroidManifest.xml", "r") as mf:
+                manifest = mf.read(512 * 1024)
             got_pkg = parse_axml_package(manifest)
             if got_pkg != expected_pkg:
                 raise RuntimeError(f"Неверный пакет APK: {got_pkg!r} (ожидался {expected_pkg!r})")
@@ -413,8 +461,8 @@ def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
     while pos + 12 <= end:
         pair_len = struct.unpack_from("<Q", block, pos)[0]
         pos += 8
-        if pair_len < 4 or pos + pair_len > end:
-            break
+        if pair_len < 4 or pair_len > end - pos:
+            raise RuntimeError("Повреждён APK Signing Block")
         pair_id = struct.unpack_from("<I", block, pos)[0]
         val = block[pos + 4 : pos + pair_len]
         pos += pair_len
@@ -454,8 +502,7 @@ def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
                 raise RuntimeError("Некорректный cert[0] в APK")
             if hashlib.sha256(cert0_der).hexdigest().lower() != expected_sha256.lower():
                 raise RuntimeError("Сертификат подписи APK не совпадает с доверенным")
-            # X.509 SubjectPublicKeyInfo DER is embedded verbatim inside cert0_der
-            if signer_pub_key not in cert0_der:
+            if signer_pub_key != extract_cert_spki(cert0_der):
                 raise RuntimeError("Ключ подписанта APK не совпадает с cert[0]")
             signer_count += 1
         if signer_count == 0:
@@ -653,7 +700,7 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.3"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.4"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:
@@ -916,7 +963,9 @@ def main():
                 "settings put global hidden_api_policy 1",
                 "appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow",
             ]:
-                adb.shell(c)
+                out_c = adb.shell(c)
+                if any(w in out_c for w in ("Exception", "Error")):
+                    print(f"Предупреждение ({c}): {out_c}")
             print("✓ Права для M-Кошелька применены!")
 
             try:
@@ -932,7 +981,9 @@ def main():
                 "pm revoke ru.nspk.mirpay android.permission.CAMERA",
                 "appops set ru.nspk.mirpay CAMERA deny",
             ]:
-                adb.shell(c)
+                out_c = adb.shell(c)
+                if any(w in out_c for w in ("Exception", "Error")):
+                    print(f"Предупреждение ({c}): {out_c}")
             nfc_dump = adb.shell("dumpsys nfc")
             m = HCE_RE.search(nfc_dump)
             if m:

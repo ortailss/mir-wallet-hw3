@@ -35,7 +35,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "2.2.3",
+      "softwareVersion": "2.2.4",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -215,18 +215,18 @@
   .w-timer{font-size:18px;font-weight:800;color:#fff;min-width:38px;text-align:center}
   .w-hint{position:relative;z-index:2;font-size:9px;color:rgba(46,229,140,.85);font-weight:700;margin-top:-6px;cursor:pointer}
   .w-hint:hover{color:#2ee58c}
-  .watch-screen.loyalty-list{background:#000;justify-content:flex-start;gap:6px;padding:24px 20px 14px}
+  .watch-screen.loyalty-list{background:#000;justify-content:flex-start;gap:5px;padding:20px 20px 14px}
   .w-ll-title{font-size:13px;font-weight:800;color:#fff;line-height:1.1;margin-top:2px}
   .w-ll-sub{font-size:8.5px;color:#8a99ad;margin-bottom:2px}
   .w-lpill{
-    width:100%;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 10px;
+    width:100%;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 10px;
     font-size:11.5px;font-weight:800;color:#fff;text-align:center;cursor:pointer;
     transition:transform .12s,filter .12s;font-family:inherit;line-height:1.15;
   }
   .w-lpill:hover{transform:scale(1.025);filter:brightness(1.08)}
   .w-lpill.add{
     background:#102b1f;color:#2ee58c;border-color:rgba(46,229,140,.45);
-    font-size:9.5px;padding:7px 10px;margin-top:2px;width:86%;
+    font-size:9px;padding:6px 8px;margin-top:2px;width:76%;
   }
   .watch-screen.loyalty-mode{background:#fff;justify-content:center;gap:8px;padding:22px 14px;cursor:pointer}
   .w-lbadge{background:#e30613;color:#fff;font-size:11px;font-weight:800;padding:3px 12px;border-radius:999px}
@@ -389,7 +389,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.2.3 · Huawei + Wear OS</span></div>
+      <div class="pill"><i></i> <span id="verPill">Новый релиз v2.2.4 · Huawei + Wear OS</span></div>
       <h1>Полноценный кошелёк на часах: <span class="nw">Mir&nbsp;Pay</span> + скидочные карты</h1>
       <p class="lead">
         Выходите в&nbsp;магазин или&nbsp;на&nbsp;пробежку без&nbsp;телефона: <strong>M-Кошелёк&nbsp;2.2</strong> объединяет оплату <span class="nw">Mir&nbsp;Pay</span> и&nbsp;ваши бонусные карты (Пятёрочка, Магнит, Перекрёсток, ВкусВилл, Лента и&nbsp;ещё 25+ сетей) на&nbsp;<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> и&nbsp;<span class="nw">Wear&nbsp;OS</span> — с&nbsp;установкой за&nbsp;2&nbsp;минуты без&nbsp;Bugjaeger.
@@ -797,7 +797,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('3bd459d2b82280b9b4f1edce9c8a40c16f52c83d30257672b5021480467b4fdd','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.2.3/iphone-install.py')"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('61653084cb8253869d1b272faed485359ea8cae3af2e05c10817ea65f8df3670','https://github.com/ortailss/mir-wallet-hw3/releases/download/v2.2.4/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyCmd()">Скопировать команду</button>
       </div>

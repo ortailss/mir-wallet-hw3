@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -65,6 +66,7 @@ public final class UpdateHelper {
     private static volatile String activeKind = null; // "mir" or "self"
     private static volatile String activeProgress = null;
     private static volatile ProgressListener activeListener = null;
+    private static volatile Context lastAppCtx = null;
 
     private static Handler mainHandler;
 
@@ -147,6 +149,7 @@ public final class UpdateHelper {
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
+        lastAppCtx = appCtx;
         final boolean isWear = MirPayHelper.isWearOs(appCtx);
         final String mirPkg = MirPayHelper.getMirPayPkg(appCtx);
         final String mirUrl = isWear ? MIRPAY_WEAR_APK_URL : MIRPAY_OFFICIAL_APK_URL;
@@ -203,6 +206,7 @@ public final class UpdateHelper {
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
+        lastAppCtx = appCtx;
         final PackageInfo localPi = getPackageInfo(appCtx, appCtx.getPackageName());
         final String current = (localPi != null && localPi.versionName != null) ? localPi.versionName : null;
         final long localCode = getInstalledVersionCode(localPi);
@@ -263,7 +267,7 @@ public final class UpdateHelper {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirWalletHW3/2.2.3 (Android 10)");
+            c.setRequestProperty("User-Agent", "MirWalletHW3/2.2.4 (Android 10)");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -331,8 +335,11 @@ public final class UpdateHelper {
             }
         } else if (!useLocalAdb) {
             boolean hasSysUi = hasSystemInstallUi(ctx);
+            boolean canUseWifiAdb = Build.VERSION.SDK_INT < 33;
             if (!hasSysUi) {
-                postDone(kind, "На этой версии Wear OS обновите приложение через WearPlay или установщик");
+                postDone(kind, canUseWifiAdb
+                        ? "Включите «Отладку по Wi-Fi» в «Для разработчиков» или обновите через установщик"
+                        : "На этой версии Wear OS обновите приложение через WearPlay или ADB");
                 return;
             }
             if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
@@ -346,7 +353,9 @@ public final class UpdateHelper {
                     }
                     postDone(kind, "Разрешите установку из неизвестных источников для M-Кошелька и нажмите снова");
                 } else {
-                    postDone(kind, "На Wear OS 4/5 обновите приложение через WearPlay или ADB");
+                    postDone(kind, canUseWifiAdb
+                            ? "Включите «Отладку по Wi-Fi» в «Для разработчиков» и нажмите снова"
+                            : "На Wear OS 4/5 обновите приложение через WearPlay или ADB");
                 }
                 return;
             }
@@ -503,7 +512,9 @@ public final class UpdateHelper {
         while (pos + 12 <= end) {
             long pairLenL = bb.getLong(pos);
             pos += 8;
-            if (pairLenL < 4 || pos + pairLenL > end) break;
+            if (pairLenL < 4 || pairLenL > (long) (end - pos)) {
+                throw new SecurityException("Повреждён APK Signing Block");
+            }
             int pairLen = (int) pairLenL;
             int id = bb.getInt(pos);
             int valOff = pos + 4;
@@ -695,6 +706,15 @@ public final class UpdateHelper {
                 String out = adb.shell(cmd);
                 if (out == null || !out.contains("Success")) {
                     throw new IllegalStateException((out == null || out.isEmpty()) ? "Ошибка установки" : out);
+                }
+                if (huaweiWorkaround) {
+                    // Apply Mir Pay camera-deny & background whitelist so fresh watch-side installs never crash on card add
+                    try {
+                        adb.shell("dumpsys deviceidle whitelist +ru.nspk.mirpay");
+                        adb.shell("pm revoke ru.nspk.mirpay android.permission.CAMERA");
+                        adb.shell("appops set ru.nspk.mirpay CAMERA deny");
+                    } catch (Throwable ignored) {
+                    }
                 }
                 postDone(kind, label + " обновлён! Не забудьте выключить «Отладку по Wi-Fi».");
             }
@@ -966,7 +986,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.2.3 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.2.4 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }
@@ -1020,7 +1040,14 @@ public final class UpdateHelper {
     private static void postDone(String kind, String msg) {
         getMainHandler().post(() -> {
             ProgressListener l = activeListener;
-            if (l != null) l.onUpdateDone(kind, msg);
+            if (l != null) {
+                l.onUpdateDone(kind, msg);
+            } else {
+                Context c = lastAppCtx;
+                if (c != null) {
+                    Toast.makeText(c, msg, Toast.LENGTH_LONG).show();
+                }
+            }
         });
     }
 }

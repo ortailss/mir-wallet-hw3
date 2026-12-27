@@ -259,7 +259,8 @@ func main() {
 		w.WriteHeader(http.StatusAccepted)
 	})
 
-	openURL := fmt.Sprintf("http://127.0.0.1:%s/#token=%s", port, token)
+	// Use ?token= in launch URL (Windows rundll32 can strip #fragments); ui.html immediately moves it to /#token= via replaceState
+	openURL := fmt.Sprintf("http://127.0.0.1:%s/?token=%s", port, token)
 	fmt.Println("===================================================")
 	fmt.Println("  M-Кошелёк Installer запущен!")
 	fmt.Println("  Откройте в браузере:", openURL)
@@ -504,11 +505,12 @@ func verifyAPKSigningCertPin(apkPath, expectedPkg, expectedSHA256 string) error 
 	pos := 8
 	end := len(block) - 24
 	for pos+12 <= end {
-		pairLen := int(binary.LittleEndian.Uint64(block[pos : pos+8]))
+		pairLenU := binary.LittleEndian.Uint64(block[pos : pos+8])
 		pos += 8
-		if pairLen < 4 || pos+pairLen > end {
-			break
+		if pairLenU < 4 || pairLenU > uint64(end-pos) {
+			return errors.New("повреждён APK Signing Block")
 		}
+		pairLen := int(pairLenU)
 		id := binary.LittleEndian.Uint32(block[pos : pos+4])
 		val := block[pos+4 : pos+pairLen]
 		pos += pairLen
@@ -677,7 +679,16 @@ func streamInstallAPK(adb *ADBClient, label, apkURL, remotePath, expectedPkg, ex
 	return nil
 }
 
+func isPkgInstalled(adb *ADBClient, pkg string) bool {
+	out, err := adb.Shell("pm path '" + pkg + "'")
+	return err == nil && strings.Contains(out, "package:")
+}
+
 func applyHuaweiWalletTweaks(adb *ADBClient) {
+	if !isPkgInstalled(adb, "ru.hw3.mirpaywallet") {
+		state.logf("ℹ M-Кошелёк не установлен — пропускаем выдачу его прав.")
+		return
+	}
 	state.logf("Выдача прав M-Кошельку (DPI, системные службы, обновления)...")
 	cmds := []string{
 		"pm enable com.android.packageinstaller",
@@ -687,7 +698,7 @@ func applyHuaweiWalletTweaks(adb *ADBClient) {
 		"appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow",
 	}
 	for _, c := range cmds {
-		if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") {
+		if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") || strings.Contains(out, "Error") {
 			state.logf("Предупреждение (%s): %s %v", c, out, err)
 		}
 	}
@@ -695,6 +706,10 @@ func applyHuaweiWalletTweaks(adb *ADBClient) {
 }
 
 func applyHuaweiMirPayTweaks(adb *ADBClient) {
+	if !isPkgInstalled(adb, "ru.nspk.mirpay") {
+		state.logf("ℹ Mir Pay не установлен — пропускаем настройку NFC и камеры.")
+		return
+	}
 	state.logf("Настройка Mir Pay (NFC, фон и отключение камеры)...")
 	cmds := []string{
 		"dumpsys deviceidle whitelist +ru.nspk.mirpay",
@@ -702,7 +717,7 @@ func applyHuaweiMirPayTweaks(adb *ADBClient) {
 		"appops set ru.nspk.mirpay CAMERA deny",
 	}
 	for _, c := range cmds {
-		if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") {
+		if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") || strings.Contains(out, "Error") {
 			state.logf("Предупреждение (%s): %s %v", c, out, err)
 		}
 	}
@@ -720,6 +735,7 @@ func applyHuaweiMirPayTweaks(adb *ADBClient) {
 }
 
 func runHuawei(adb *ADBClient, req installReq) {
+	walletReady := false
 	if req.InstallWallet {
 		walletURL, ver, err := fetchLatestWalletAPK()
 		if err != nil {
@@ -730,6 +746,7 @@ func runHuawei(adb *ADBClient, req installReq) {
 			state.logf("ОШИБКА: %v", err)
 			return
 		}
+		walletReady = true
 	}
 	if req.ConfigurePerms {
 		applyHuaweiWalletTweaks(adb)
@@ -738,7 +755,9 @@ func runHuawei(adb *ADBClient, req installReq) {
 	if req.InstallMirPay {
 		if err := streamInstallAPK(adb, "Mir Pay (НСПК)", mirPayPhoneURL, "/data/local/tmp/mirpay.apk", "ru.nspk.mirpay", pinMirPayCertSHA256, "", true); err != nil {
 			state.logf("ОШИБКА: %v", err)
-			state.logf("ℹ M-Кошелёк уже установлен и настроен — Mir Pay можно доустановить прямо из «M-Кошелёк → ⚙» на часах или повторить установку.")
+			if walletReady || isPkgInstalled(adb, "ru.hw3.mirpaywallet") {
+				state.logf("ℹ M-Кошелёк уже установлен и настроен — Mir Pay можно доустановить прямо из «M-Кошелёк → ⚙» на часах или повторить установку.")
+			}
 			return
 		}
 	}
@@ -787,11 +806,15 @@ func runWearOS(adb *ADBClient, req installReq) {
 	}
 
 	if req.WearBatteryFix {
-		out, err := adb.Shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
-		if err != nil || strings.Contains(out, "Unknown") || strings.Contains(out, "Error") || strings.Contains(out, "Exception") {
-			state.logf("ℹ Фикс RUN_ANY_IN_BACKGROUND не поддерживается на этой версии Wear OS (не критично)")
+		if !isPkgInstalled(adb, "ru.nspk.mirpay.wear") {
+			state.logf("ℹ Mir Pay для часов не установлен — пропускаем фикс батареи.")
 		} else {
-			state.logf("✓ Применён фикс экономии батареи (RUN_ANY_IN_BACKGROUND ignore)")
+			out, err := adb.Shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
+			if err != nil || strings.Contains(out, "Unknown") || strings.Contains(out, "Error") || strings.Contains(out, "Exception") {
+				state.logf("ℹ Фикс RUN_ANY_IN_BACKGROUND не поддерживается на этой версии Wear OS (не критично)")
+			} else {
+				state.logf("✓ Применён фикс экономии батареи (RUN_ANY_IN_BACKGROUND ignore)")
+			}
 		}
 	}
 
@@ -843,7 +866,7 @@ func secureHTTPGet(rawURL string, timeout time.Duration) (*http.Response, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "MirWalletInstaller/2.2.3")
+	req.Header.Set("User-Agent", "MirWalletInstaller/2.2.4")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -864,7 +887,7 @@ func fetchLatestWalletAPK() (string, string, error) {
 		},
 	}
 	if req, err := http.NewRequest("GET", githubLatestPage, nil); err == nil {
-		req.Header.Set("User-Agent", "MirWalletInstaller/2.2.3")
+		req.Header.Set("User-Agent", "MirWalletInstaller/2.2.4")
 		if resp, err := noRedir.Do(req); err == nil {
 			loc := resp.Header.Get("Location")
 			resp.Body.Close()

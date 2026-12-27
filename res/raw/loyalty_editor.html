@@ -118,7 +118,7 @@
 </div>
 
 <script>
-const TOKEN = (function() {
+function readToken() {
   const h = (location.hash || '').replace(/^#/, '');
   const hp = new URLSearchParams(h).get('t');
   if (hp) return hp;
@@ -127,7 +127,17 @@ const TOKEN = (function() {
     try { history.replaceState(null, '', '/#t=' + encodeURIComponent(qp)); } catch (e) {}
   }
   return qp;
-})();
+}
+let TOKEN = readToken();
+window.addEventListener('hashchange', () => {
+  const next = readToken();
+  if (next && next !== TOKEN) {
+    TOKEN = next;
+    showMsg('', '');
+    showListMsg('', '');
+    loadCards();
+  }
+});
 const HAS_CLIPBOARD = !!(navigator.clipboard && typeof navigator.clipboard.readText === 'function');
 if (!HAS_CLIPBOARD) {
   const pb = document.getElementById('btnPaste');
@@ -136,7 +146,7 @@ if (!HAS_CLIPBOARD) {
 
 const PRESETS = [
   { id:'x5_5', name:'Пятёрочка', color:'#E30613', dark:false, fmt:'CODE_128', dynQr:true, prefix:'7789',
-    hint:'<strong>Откуда взять (Пятёрочка / Х5 Клуб):</strong> откройте приложение → нажмите на зелёную карточку <strong>«Х5 Клуб»</strong> → сверху нажмите иконку копирования рядом с 16-значным номером (<code>7789...</code>) → нажмите «📋 Вставить номер». <strong>Не сканируйте QR-код</strong> — он динамический и быстро протухнет!' },
+    hint:'<strong>Откуда взять (Пятёрочка / Х5 Клуб):</strong> откройте приложение → нажмите на зелёную карточку <strong>«Х5 Клуб»</strong> → сверху нажмите иконку копирования рядом с 16-значным номером (<code>7789...</code>) → вставьте в поле «Номер карты» ниже. <strong>Не сканируйте QR-код</strong> — он динамический и быстро протухнет!' },
   { id:'x5_p', name:'Перекрёсток', color:'#007B3D', dark:false, fmt:'CODE_128', dynQr:true, prefix:'7789',
     hint:'<strong>Откуда взять (Перекрёсток / Х5 Клуб):</strong> откройте приложение → карточка <strong>«Х5 Клуб»</strong> → скопируйте 16-значный номер (<code>7789...</code>). Единая карта с Пятёрочкой! <strong>Не берите динамический QR</strong>.' },
   { id:'magnit', name:'Магнит', color:'#E60023', dark:false, fmt:'CODE_128', dynQr:true, prefix:'7005',
@@ -542,6 +552,9 @@ async function saveCard(forceStatic) {
   } else if (!forceStatic && isDynamicPayload(code, selectedPreset)) {
     showMsg('warn', '⚠ Похоже на динамический QR-код — в этой сети он может протухнуть! Вставьте постоянный номер карты или нажмите «Всё равно сохранить», если уверены, что код статический.', true);
     return;
+  } else if (forceStatic && !perm && fmt !== 'QR' && (/^https?:\/\//i.test(code) || !isAsciiPrintable(code) || code.length > 24)) {
+    fmt = 'QR';
+    document.getElementById('fFormat').value = 'QR';
   }
   if (fmt === 'EAN_13') {
     if (!/^\d{12,13}$/.test(code) || (code.length === 13 && !validEanCheck(code))) {
@@ -601,6 +614,7 @@ async function delCard(id, name) {
   if (!confirm('Удалить карту «' + name + '» с часов?')) return;
   try {
     await api('/api/delete', { id });
+    if (document.getElementById('editId').value === id) resetForm();
     await loadCards();
   } catch (e) {
     showListMsg('err', 'Ошибка удаления: ' + e.message);

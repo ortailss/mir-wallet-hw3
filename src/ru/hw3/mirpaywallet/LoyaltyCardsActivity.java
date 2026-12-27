@@ -52,6 +52,11 @@ public final class LoyaltyCardsActivity extends Activity {
     private float downX, downY;
     private float swipeStartX, swipeStartY;
     private boolean swipeTracking = false;
+    private final Runnable bgStopTask = () -> {
+        if (mode == MODE_QR_SYNC) {
+            stopWebServer();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,13 +75,25 @@ public final class LoyaltyCardsActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        main.removeCallbacks(bgStopTask);
         if (mode == MODE_QR_SYNC && (webServer == null || !webServer.isRunning())) {
             showQrStoppedScreen("Сессия завершена");
         }
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        if (mode == MODE_QR_SYNC && webServer != null && webServer.isRunning()) {
+            // Survives brief wrist-lower/dim while copying card numbers, but stops cleanly if user left via Home
+            main.removeCallbacks(bgStopTask);
+            main.postDelayed(bgStopTask, 60_000L);
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        main.removeCallbacks(bgStopTask);
         stopWebServer();
         recycleBitmap();
         super.onDestroy();
@@ -284,7 +301,7 @@ public final class LoyaltyCardsActivity extends Activity {
         }
         ImageView iv = new ImageView(this);
         BitmapDrawable bd = new BitmapDrawable(getResources(), activeBitmap);
-        bd.setFilterBitmap(false);
+        bd.setFilterBitmap(activeBitmap.getWidth() > codeW);
         iv.setImageDrawable(bd);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(codeW, codeH);
@@ -378,7 +395,7 @@ public final class LoyaltyCardsActivity extends Activity {
             @Override
             public void onServerStopped(String reason) {
                 main.post(() -> {
-                    if (mode == MODE_QR_SYNC) {
+                    if (mode == MODE_QR_SYNC && !isFinishing() && !isDestroyed()) {
                         showQrStoppedScreen(reason);
                     }
                 });
