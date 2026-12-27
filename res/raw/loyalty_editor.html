@@ -42,7 +42,7 @@
   .list{display:flex;flex-direction:column;gap:8px;position:relative}
   .item{background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:11px 10px;display:flex;align-items:center;gap:9px;transition:border-color .15s,box-shadow .15s}
   .item.dragging{position:relative;z-index:20;border-color:var(--accent);background:#12231c;box-shadow:0 12px 30px rgba(0,0,0,.6);transition:none;opacity:.96}
-  .drag-handle{width:28px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0;border-radius:8px}
+  .drag-handle{width:36px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:19px;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0;border-radius:9px}
   .drag-handle:active{cursor:grabbing;color:var(--accent);background:rgba(46,229,140,.10)}
   .drag-hint{font-size:12px;color:var(--muted);margin:-4px 0 10px}
   .reorder-status{font-size:12px;color:var(--accent);margin-left:8px;font-weight:700;text-transform:none;letter-spacing:0}
@@ -70,14 +70,15 @@
 
     <div class="sec-title" style="margin-top:14px">2. Номер карты</div>
     <div class="row" style="margin-bottom:8px">
-      <button class="btn sec" type="button" onclick="pasteCode()">📋 Вставить номер</button>
+      <button class="btn sec" id="btnPaste" type="button" onclick="pasteCode()">📋 Вставить номер</button>
       <label class="btn sec" for="imgInput" style="margin:0">📷 Фото / скрин</label>
       <input id="imgInput" class="hidden" type="file" accept="image/*" onchange="handleImage(this)"/>
     </div>
     <div class="hint-box hidden" id="scanMsg"></div>
+    <button class="btn sec sm hidden" id="btnForceSave" type="button" style="width:100%;margin-bottom:8px;border-color:var(--warn);color:#ffda85" onclick="forceSaveCard()">Всё равно сохранить как статический код</button>
 
     <label class="lbl" for="fName">Название на часах</label>
-    <input class="inp" id="fName" type="text" maxlength="36" placeholder="Например: Пятёрочка"/>
+    <input class="inp" id="fName" type="text" maxlength="36" placeholder="Например: Пятёрочка" oninput="onNameInput()"/>
 
     <label class="lbl" for="fCode">Номер карты (без пробелов или с пробелами — почистим сами)</label>
     <input class="inp" id="fCode" type="text" maxlength="220" placeholder="7789 7771 3598 0949" oninput="onCodeInput()"/>
@@ -107,18 +108,30 @@
     <div class="sec-title">Карты на часах (<span id="cardCount">0</span>)<span class="reorder-status" id="reorderStatus"></span></div>
     <div class="drag-hint hidden" id="dragHint">Потяните за <strong>⋮⋮</strong>, чтобы изменить порядок карт на часах</div>
     <div class="list" id="cardList"></div>
+    <div class="hint-box hidden" id="listMsg" style="margin:10px 0 0"></div>
     <div class="tools">
       <button class="btn sec sm" type="button" onclick="exportJson()">⬇ Сохранить бэкап (JSON)</button>
       <label class="btn sec sm" for="importInput" style="margin:0">⬆ Загрузить бэкап</label>
-      <input id="importInput" class="hidden" type="file" accept=".json,application/json" onchange="importJson(this)"/>
+      <input id="importInput" class="hidden" type="file" accept=".json,application/json,text/plain" onchange="importJson(this)"/>
     </div>
   </div>
 </div>
 
 <script>
-const TOKEN = new URLSearchParams(location.search).get('t') || '';
-if (TOKEN && history.replaceState) {
-  try { history.replaceState(null, '', '/'); } catch (e) {}
+const TOKEN = (function() {
+  const h = (location.hash || '').replace(/^#/, '');
+  const hp = new URLSearchParams(h).get('t');
+  if (hp) return hp;
+  const qp = new URLSearchParams(location.search).get('t') || '';
+  if (qp && history.replaceState) {
+    try { history.replaceState(null, '', '/#t=' + encodeURIComponent(qp)); } catch (e) {}
+  }
+  return qp;
+})();
+const HAS_CLIPBOARD = !!(navigator.clipboard && typeof navigator.clipboard.readText === 'function');
+if (!HAS_CLIPBOARD) {
+  const pb = document.getElementById('btnPaste');
+  if (pb) pb.classList.add('hidden');
 }
 
 const PRESETS = [
@@ -201,11 +214,36 @@ function api(path, body) {
   });
 }
 
-function showMsg(cls, text) {
+function showMsg(cls, text, allowForce) {
   const el = document.getElementById('scanMsg');
+  const fb = document.getElementById('btnForceSave');
+  if (fb) fb.classList.toggle('hidden', !allowForce);
   if (!text) { el.className = 'hint-box hidden'; el.textContent = ''; return; }
   el.className = 'hint-box ' + cls;
   el.textContent = text;
+}
+
+function showListMsg(cls, text) {
+  const el = document.getElementById('listMsg');
+  if (!el) return;
+  if (!text) { el.className = 'hint-box hidden'; el.textContent = ''; return; }
+  el.className = 'hint-box ' + cls;
+  el.textContent = text;
+}
+
+function renderHintSafe(container, rawHtml) {
+  container.textContent = '';
+  // Preset hints are trusted static strings containing only <strong> and <code> tags; parse safely without innerHTML
+  const re = /<(strong|code)>(.*?)<\/\1>/g;
+  let last = 0, m;
+  while ((m = re.exec(rawHtml)) !== null) {
+    if (m.index > last) container.appendChild(document.createTextNode(rawHtml.slice(last, m.index)));
+    const el = document.createElement(m[1]);
+    el.textContent = m[2];
+    container.appendChild(el);
+    last = re.lastIndex;
+  }
+  if (last < rawHtml.length) container.appendChild(document.createTextNode(rawHtml.slice(last)));
 }
 
 function renderPresets() {
@@ -225,16 +263,49 @@ function renderPresets() {
   });
 }
 
-function selectPreset(p) {
+function selectPreset(p, keepName) {
   selectedPreset = p;
-  document.getElementById('fName').value = p.id === 'custom' ? '' : p.name;
-  document.getElementById('fColor').value = p.color;
-  document.getElementById('fFormat').value = p.fmt;
+  if (!keepName) {
+    document.getElementById('fName').value = p.id === 'custom' ? '' : p.name;
+    document.getElementById('fColor').value = p.color;
+    document.getElementById('fFormat').value = p.fmt;
+  }
   const hb = document.getElementById('presetHint');
   hb.className = 'hint-box' + (p.dynQr ? ' warn' : '');
-  hb.innerHTML = p.hint;
+  renderHintSafe(hb, p.hint);
   showMsg('', '');
   renderPresets();
+}
+
+function onNameInput() {
+  const val = document.getElementById('fName').value.trim().toLowerCase();
+  if (selectedPreset && selectedPreset.id !== 'custom' && val && val !== selectedPreset.name.toLowerCase()) {
+    const match = PRESETS.find(p => p.id !== 'custom' && p.name.toLowerCase() === val);
+    selectPreset(match || PRESETS[PRESETS.length - 1], true);
+  }
+}
+
+function validEanCheck(digs) {
+  if (!/^\d+$/.test(digs) || digs.length < 2) return false;
+  let sum = 0;
+  const n = digs.length - 1;
+  for (let i = 0; i < n; i++) {
+    const d = Number(digs[n - 1 - i]);
+    sum += (i % 2 === 0) ? d * 3 : d;
+  }
+  return ((10 - (sum % 10)) % 10) === Number(digs[n]);
+}
+
+function isAsciiPrintable(s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 32 || c > 126) return false;
+  }
+  return s.length > 0;
+}
+
+function utf8ByteLength(s) {
+  try { return new TextEncoder().encode(s).length; } catch (e) { return unescape(encodeURIComponent(s)).length; }
 }
 
 function isDynamicPayload(val, preset) {
@@ -242,24 +313,25 @@ function isDynamicPayload(val, preset) {
   if (!s) return false;
   if (/^https?:\/\//i.test(s) && preset && preset.dynQr) return true;
   if (s.startsWith('{') && /token|exp|time|ts|sign/i.test(s)) return true;
-  if (/^[A-Za-z0-9+/=_-]{28,}$/.test(s) && !/^\d+$/.test(s)) return true;
   if (preset && preset.dynQr && !/^\d{6,24}$/.test(s.replace(/[\s-]+/g, ''))) return true;
+  if (preset && preset.id !== 'custom' && /^[A-Za-z0-9+/=_-]{28,}$/.test(s) && !/^\d+$/.test(s)) return true;
   return false;
 }
 
-function extractPermanentCardNumber(raw, preset) {
+function extractPermanentCardNumber(raw, preset, fromQrScan) {
   const s = (raw || '').trim();
-  // Check for embedded X5 (7789 + 12 digits) or Magnit (7005 + 12 digits) number
-  const x5m = s.match(/(7789\d{12})/);
-  if (x5m) return { code: x5m[1], fmt: 'CODE_128', extracted: true };
-  const magm = s.match(/(7005\d{12})/);
-  if (magm) return { code: magm[1], fmt: 'CODE_128', extracted: true };
-  // Pure digits with spaces/hyphens
+  const isX5OrMagnit = preset && (preset.id === 'x5_5' || preset.id === 'x5_p' || preset.id === 'magnit');
+  if (fromQrScan || isX5OrMagnit) {
+    const x5m = s.match(/(7789\d{12})/);
+    if (x5m && (!/^\d+$/.test(s) || s.length === 16)) return { code: x5m[1], fmt: 'CODE_128', extracted: !/^\d{16}$/.test(s) };
+    const magm = s.match(/(7005\d{12})/);
+    if (magm && (!/^\d+$/.test(s) || s.length === 16)) return { code: magm[1], fmt: 'CODE_128', extracted: !/^\d{16}$/.test(s) };
+  }
   const stripped = s.replace(/[\s-]+/g, '');
   if (/^\d{6,24}$/.test(stripped)) {
     let fmt = (preset && preset.fmt) ? preset.fmt : 'CODE_128';
-    if (stripped.length === 13) fmt = 'EAN_13';
-    else if (stripped.length === 8) fmt = 'EAN_8';
+    if (stripped.length === 13 && validEanCheck(stripped)) fmt = 'EAN_13';
+    else if (stripped.length === 8 && validEanCheck(stripped)) fmt = 'EAN_8';
     else if (fmt === 'EAN_13' || fmt === 'EAN_8') fmt = 'CODE_128';
     return { code: stripped, fmt, extracted: false };
   }
@@ -270,7 +342,7 @@ function applyDecoded(rawValue, rawFormat) {
   const s = (rawValue || '').trim();
   if (!s) return;
   const isQr = (rawFormat || '').toLowerCase().includes('qr');
-  const perm = extractPermanentCardNumber(s, selectedPreset);
+  const perm = extractPermanentCardNumber(s, selectedPreset, isQr);
 
   if (perm) {
     document.getElementById('fCode').value = perm.code;
@@ -284,27 +356,31 @@ function applyDecoded(rawValue, rawFormat) {
   }
 
   if (isQr && isDynamicPayload(s, selectedPreset)) {
-    showMsg('err', '✕ Это динамический QR-код — он протухнет через пару минут и не сработает на кассе! Скопируйте постоянный номер карты по подсказке выше и нажмите «📋 Вставить номер».');
+    document.getElementById('fCode').value = s;
+    document.getElementById('fFormat').value = 'QR';
+    showMsg('err', '⚠ Похоже на динамический QR-код — в сетях вроде Пятёрочки/Магнита он протухнет через пару минут! Лучше скопируйте постоянный номер по подсказке выше. Если вы уверены, что этот QR постоянный — нажмите кнопку ниже.', true);
     return;
   }
 
   document.getElementById('fCode').value = s;
-  document.getElementById('fFormat').value = isQr ? 'QR' : 'CODE_128';
-  showMsg('ok', '✓ Код распознан (' + (isQr ? 'QR' : 'Code 128') + '). Проверьте данные и сохраните.');
+  document.getElementById('fFormat').value = isQr ? 'QR' : (isAsciiPrintable(s) ? 'CODE_128' : 'QR');
+  showMsg('ok', '✓ Код распознан. Проверьте данные и сохраните.');
 }
 
 function onCodeInput() {
   const raw = document.getElementById('fCode').value;
   const trimmed = raw.trim();
   if (!trimmed) { showMsg('', ''); return; }
-  const perm = extractPermanentCardNumber(trimmed, selectedPreset);
+  const perm = extractPermanentCardNumber(trimmed, selectedPreset, false);
   if (perm) {
-    if (perm.code.length === 13 && selectedPreset.fmt !== 'QR') document.getElementById('fFormat').value = 'EAN_13';
-    else if (perm.code.length === 8 && selectedPreset.fmt !== 'QR') document.getElementById('fFormat').value = 'EAN_8';
-    else if (perm.code.length >= 14) document.getElementById('fFormat').value = 'CODE_128';
+    if (selectedPreset.fmt !== 'QR') {
+      document.getElementById('fFormat').value = perm.fmt;
+    }
     showMsg('', '');
   } else if (isDynamicPayload(trimmed, selectedPreset)) {
-    showMsg('err', '✕ Похоже на динамический QR/токен — такой код быстро протухнет! Вставьте именно постоянный цифровой номер карты (см. подсказку выше).');
+    showMsg('warn', '⚠ Похоже на динамический QR/токен — для этой сети лучше вставить постоянный номер карты (см. подсказку выше). Если код точно постоянный — можно сохранить принудительно.', true);
+  } else {
+    showMsg('', '');
   }
 }
 
@@ -314,7 +390,7 @@ async function pasteCode() {
     if (!txt || !txt.trim()) { showMsg('warn', 'Буфер обмена пуст — сначала скопируйте номер карты.'); return; }
     applyDecoded(txt, '');
   } catch (e) {
-    showMsg('warn', 'Нажмите на поле «Номер карты» и выберите «Вставить» (браузер не дал доступ к буферу по HTTP).');
+    showMsg('warn', 'Нажмите и удерживайте поле «Номер карты» ниже → «Вставить».');
     document.getElementById('fCode').focus();
   }
 }
@@ -324,8 +400,9 @@ async function handleImage(input) {
   input.value = '';
   if (!file) return;
   showMsg('', 'Анализируем изображение...');
+  let bmp = null;
   try {
-    const bmp = await createImageBitmap(file);
+    bmp = await createImageBitmap(file);
     if ('BarcodeDetector' in window) {
       try {
         const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'qr_code'] });
@@ -336,15 +413,18 @@ async function handleImage(input) {
         }
       } catch (e) {}
     }
-    // Lightweight built-in EAN-13 fallback scanner for Safari / browsers without BarcodeDetector
     const ean = decodeEan13FromImage(bmp);
     if (ean) {
       applyDecoded(ean, 'ean_13');
       return;
     }
-    showMsg('warn', 'Не удалось автоматически считать штрихкод с этого фото. Совет для iPhone: откройте скрин в «Фото», зажмите пальцем номер карты (7789... / 7005...) → «Скопировать» → вставьте сюда. На Android используйте Chrome.');
+    showMsg('warn', 'Не удалось автоматически считать код с этого фото. Совет для iPhone: откройте скрин в «Фото», зажмите пальцем номер карты (7789... / 7005...) → «Скопировать» → вставьте в поле ниже.');
   } catch (e) {
     showMsg('err', 'Ошибка чтения изображения: ' + e.message);
+  } finally {
+    if (bmp && typeof bmp.close === 'function') {
+      try { bmp.close(); } catch (_) {}
+    }
   }
 }
 
@@ -442,28 +522,43 @@ function isLightHex(hex) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 165;
 }
 
-async function saveCard() {
+function forceSaveCard() {
+  saveCard(true);
+}
+
+async function saveCard(forceStatic) {
   const name = document.getElementById('fName').value.trim();
   let code = document.getElementById('fCode').value.trim();
-  const fmt = document.getElementById('fFormat').value;
+  let fmt = document.getElementById('fFormat').value;
   const color = document.getElementById('fColor').value;
   const id = document.getElementById('editId').value;
 
   if (!name) { showMsg('err', 'Введите название магазина'); return; }
   if (!code) { showMsg('err', 'Введите номер карты'); return; }
 
-  const perm = extractPermanentCardNumber(code, selectedPreset);
-  if (perm) code = perm.code;
-  else if (isDynamicPayload(code, selectedPreset)) {
-    showMsg('err', '✕ Это динамический QR-код — он быстро протухнет! Вставьте постоянный номер карты (см. подсказку выше).');
+  const perm = extractPermanentCardNumber(code, selectedPreset, false);
+  if (perm && fmt !== 'QR') {
+    code = perm.code;
+  } else if (!forceStatic && isDynamicPayload(code, selectedPreset)) {
+    showMsg('warn', '⚠ Похоже на динамический QR-код — в этой сети он может протухнуть! Вставьте постоянный номер карты или нажмите «Всё равно сохранить», если уверены, что код статический.', true);
     return;
   }
-  if (fmt === 'EAN_13' && !/^\d{12,13}$/.test(code)) {
-    showMsg('err', 'Для EAN-13 нужно 12 или 13 цифр (или переключите формат на Code 128).');
-    return;
+  if (fmt === 'EAN_13') {
+    if (!/^\d{12,13}$/.test(code) || (code.length === 13 && !validEanCheck(code))) {
+      fmt = 'CODE_128';
+    }
+  } else if (fmt === 'EAN_8') {
+    if (!/^\d{7,8}$/.test(code) || (code.length === 8 && !validEanCheck(code))) {
+      fmt = 'CODE_128';
+    }
   }
-  if (fmt === 'EAN_8' && !/^\d{7,8}$/.test(code)) {
-    showMsg('err', 'Для EAN-8 нужно 7 или 8 цифр (или переключите формат на Code 128).');
+  if (fmt === 'QR') {
+    if (utf8ByteLength(code) > 271) {
+      showMsg('err', 'QR-код слишком длинный (макс. 271 байт в UTF-8).');
+      return;
+    }
+  } else if (!isAsciiPrintable(code)) {
+    showMsg('err', 'Штрихкод поддерживает только цифры и латиницу. Для кириллицы переключите формат на QR.');
     return;
   }
 
@@ -490,6 +585,8 @@ function resetForm() {
 }
 
 function startEdit(c) {
+  const matched = PRESETS.find(p => p.id !== 'custom' && p.name.toLowerCase() === (c.name || '').toLowerCase());
+  selectPreset(matched || PRESETS[PRESETS.length - 1], true);
   document.getElementById('editId').value = c.id;
   document.getElementById('fName').value = c.name;
   document.getElementById('fCode').value = c.code;
@@ -506,11 +603,14 @@ async function delCard(id, name) {
     await api('/api/delete', { id });
     await loadCards();
   } catch (e) {
-    alert('Ошибка: ' + e.message);
+    showListMsg('err', 'Ошибка удаления: ' + e.message);
   }
 }
 
 let reorderTimer = null;
+let reorderChain = Promise.resolve();
+let reorderSeq = 0;
+
 function showReorderStatus(text) {
   const el = document.getElementById('reorderStatus');
   if (!el) return;
@@ -519,18 +619,25 @@ function showReorderStatus(text) {
   if (text) reorderTimer = setTimeout(() => { el.textContent = ''; }, 2000);
 }
 
-async function saveOrder(orderedIds) {
+function saveOrder(orderedIds) {
+  const seq = ++reorderSeq;
+  const byId = new Map(cards.map(c => [c.id, c]));
+  cards = orderedIds.map(id => byId.get(id)).filter(Boolean);
   showReorderStatus('Сохраняем...');
-  try {
-    await api('/api/reorder', { ids: orderedIds });
-    const byId = new Map(cards.map(c => [c.id, c]));
-    cards = orderedIds.map(id => byId.get(id)).filter(Boolean);
-    showReorderStatus('✓ Порядок обновлён на часах');
-  } catch (e) {
-    showReorderStatus('');
-    showMsg('err', 'Не удалось сохранить порядок: ' + e.message);
-    await loadCards();
-  }
+  showListMsg('', '');
+  reorderChain = reorderChain.then(async () => {
+    try {
+      await api('/api/reorder', { ids: orderedIds });
+      if (seq === reorderSeq) showReorderStatus('✓ Порядок обновлён на часах');
+    } catch (e) {
+      if (seq === reorderSeq) {
+        showReorderStatus('');
+        showListMsg('err', 'Не удалось сохранить порядок: ' + e.message);
+        await loadCards();
+      }
+    }
+  });
+  return reorderChain;
 }
 
 function attachDrag(handle, row, box) {
@@ -538,59 +645,66 @@ function attachDrag(handle, row, box) {
     if (e.button && e.button !== 0) return;
     if (box.children.length < 2) return;
     e.preventDefault();
-    handle.setPointerCapture(e.pointerId);
+    try { handle.setPointerCapture(e.pointerId); } catch (_) {}
 
     const startOrder = Array.from(box.children).map(el => el.dataset.id);
     let anchorY = e.clientY;
     let moved = false;
+    let finished = false;
     row.classList.add('dragging');
 
     const onMove = (ev) => {
-      if (ev.pointerId !== e.pointerId) return;
+      if (finished || ev.pointerId !== e.pointerId) return;
       ev.preventDefault();
+      // Auto-scroll gently near viewport edges and compensate anchorY by actual scroll delta
+      if (ev.clientY < 70 || ev.clientY > window.innerHeight - 70) {
+        const beforeY = window.scrollY;
+        window.scrollBy(0, ev.clientY < 70 ? -8 : 8);
+        anchorY -= (window.scrollY - beforeY);
+      }
+
       let dy = ev.clientY - anchorY;
       if (Math.abs(dy) > 3) moved = true;
       row.style.transform = 'translate3d(0,' + dy + 'px,0)';
 
-      // Auto-scroll page gently near viewport edges
-      if (ev.clientY < 70) window.scrollBy(0, -8);
-      else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 8);
-
-      const curRect = row.getBoundingClientRect();
-      const midY = curRect.top + curRect.height / 2;
-      const items = Array.from(box.children);
-      const curIdx = items.indexOf(row);
-
-      if (curIdx > 0) {
-        const prev = items[curIdx - 1];
-        const prevRect = prev.getBoundingClientRect();
-        if (midY < prevRect.top + prevRect.height / 2) {
-          const beforeTop = row.offsetTop;
-          box.insertBefore(row, prev);
-          const shift = row.offsetTop - beforeTop;
-          anchorY += shift;
-          row.style.transform = 'translate3d(0,' + (ev.clientY - anchorY) + 'px,0)';
-          return;
+      for (let guard = 0; guard < 16; guard++) {
+        const curRect = row.getBoundingClientRect();
+        const midY = curRect.top + curRect.height / 2;
+        const items = Array.from(box.children);
+        const curIdx = items.indexOf(row);
+        if (curIdx > 0) {
+          const prev = items[curIdx - 1];
+          const prevRect = prev.getBoundingClientRect();
+          if (midY < prevRect.top + prevRect.height / 2) {
+            const beforeTop = row.offsetTop;
+            box.insertBefore(row, prev);
+            anchorY += (row.offsetTop - beforeTop);
+            row.style.transform = 'translate3d(0,' + (ev.clientY - anchorY) + 'px,0)';
+            continue;
+          }
         }
-      }
-      if (curIdx < items.length - 1) {
-        const next = items[curIdx + 1];
-        const nextRect = next.getBoundingClientRect();
-        if (midY > nextRect.top + nextRect.height / 2) {
-          const beforeTop = row.offsetTop;
-          box.insertBefore(next, row);
-          const shift = row.offsetTop - beforeTop;
-          anchorY += shift;
-          row.style.transform = 'translate3d(0,' + (ev.clientY - anchorY) + 'px,0)';
+        if (curIdx < items.length - 1) {
+          const next = items[curIdx + 1];
+          const nextRect = next.getBoundingClientRect();
+          if (midY > nextRect.top + nextRect.height / 2) {
+            const beforeTop = row.offsetTop;
+            box.insertBefore(next, row);
+            anchorY += (row.offsetTop - beforeTop);
+            row.style.transform = 'translate3d(0,' + (ev.clientY - anchorY) + 'px,0)';
+            continue;
+          }
         }
+        break;
       }
     };
 
     const onEnd = (ev) => {
-      if (ev.pointerId !== e.pointerId) return;
+      if (finished || (ev.pointerId !== undefined && ev.pointerId !== e.pointerId)) return;
+      finished = true;
       handle.removeEventListener('pointermove', onMove);
       handle.removeEventListener('pointerup', onEnd);
       handle.removeEventListener('pointercancel', onEnd);
+      handle.removeEventListener('lostpointercapture', onEnd);
       try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
       row.classList.remove('dragging');
       row.style.transform = '';
@@ -604,6 +718,7 @@ function attachDrag(handle, row, box) {
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onEnd);
     handle.addEventListener('pointercancel', onEnd);
+    handle.addEventListener('lostpointercapture', onEnd);
   });
 
   handle.addEventListener('keydown', (e) => {
@@ -697,25 +812,34 @@ async function loadCards() {
 
 function exportJson() {
   const blob = new Blob([JSON.stringify(cards, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = 'm-wallet-cards-backup.json';
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 async function importJson(input) {
   const f = input.files && input.files[0];
   input.value = '';
   if (!f) return;
+  if (f.size > 128 * 1024) {
+    showListMsg('err', 'Файл бэкапа слишком большой (макс. 128 КБ).');
+    return;
+  }
   try {
     const arr = JSON.parse(await f.text());
     if (!Array.isArray(arr)) throw new Error('Ожидается JSON-массив карт');
     const res = await api('/api/import', { cards: arr, replace: false });
-    showMsg('ok', '✓ Импортировано новых карт: ' + (res.added || 0));
+    const n = res.added || 0;
+    showListMsg(n > 0 ? 'ok' : 'warn', n > 0 ? ('✓ Импортировано новых карт: ' + n) : 'Новых карт не добавлено (все карты из файла уже есть на часах).');
     await loadCards();
   } catch (e) {
-    showMsg('err', 'Ошибка импорта: ' + e.message);
+    showListMsg('err', 'Ошибка импорта: ' + e.message);
   }
 }
 

@@ -354,15 +354,14 @@ public final class WalletView extends View {
         Paint.FontMetrics tfm = textPaint.getFontMetrics();
         c.drawText(secondsLeft + "с", cx, bottomY - (tfm.ascent + tfm.descent) * 0.5f, textPaint);
 
-        // Hint under timer (shows swipe-up cue when loyalty cards are saved)
+        // Hint under timer (always tappable so users don't fight OS bottom-edge notification shade)
         subTextPaint.setTextAlign(Paint.Align.CENTER);
         subTextPaint.setTextSize(size * 0.032f);
+        subTextPaint.setColor(0xCC2EE58C);
         if (loyaltyCardCount > 0) {
-            subTextPaint.setColor(0xCC2EE58C);
             c.drawText("\u25B2 карты (" + loyaltyCardCount + ")", cx, cy + size * 0.408f, subTextPaint);
         } else {
-            subTextPaint.setColor(0x88FFFFFF);
-            c.drawText("к терминалу", cx, cy + size * 0.408f, subTextPaint);
+            c.drawText("\u25B2 карты (+)", cx, cy + size * 0.408f, subTextPaint);
         }
     }
 
@@ -381,6 +380,8 @@ public final class WalletView extends View {
             float dx = x - downX;
             float dy = y - downY;
             float size = Math.min(getWidth(), getHeight());
+            float cx = getWidth() * 0.5f;
+            float cy = getHeight() * 0.5f;
             if (dx > size * 0.24f && Math.abs(dy) < size * 0.20f) {
                 listener.onSwipeClose();
                 return true;
@@ -392,10 +393,7 @@ public final class WalletView extends View {
             if (dx * dx + dy * dy > 36f * 36f) {
                 return true;
             }
-            if (loyaltyCardCount > 0 && y > getHeight() * 0.80f && Math.abs(x - getWidth() * 0.5f) < size * 0.28f) {
-                listener.onSwipeUpLoyalty();
-                return true;
-            }
+            // Check explicit control buttons FIRST so loyalty hint never hijacks Settings / MIR taps
             if (hitWithPadding(settingsRect, x, y, 16f)) {
                 listener.onSettingsTap();
                 return true;
@@ -410,6 +408,10 @@ public final class WalletView extends View {
             }
             if (hitWithPadding(cardRect, x, y, 10f)) {
                 listener.onCardTap();
+                return true;
+            }
+            if (y > cy + size * 0.365f && Math.abs(x - cx) < size * 0.22f) {
+                listener.onSwipeUpLoyalty();
                 return true;
             }
         }

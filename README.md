@@ -2,7 +2,7 @@
   <img src="docs/icon.png" alt="M-Кошелёк" width="68" height="68" align="left" style="margin-right:16px"/>
 </p>
 
-# M-Кошелёк 2.1 — Mir Pay и скидочные карты на Huawei Watch и Wear OS
+# M-Кошелёк 2.2 — Mir Pay и скидочные карты на Huawei Watch и Wear OS
 
 [![Сайт и инструкция](https://img.shields.io/badge/Сайт_и_инструкция-ortailss.github.io-2ee58c?style=for-the-badge)](https://ortailss.github.io/mir-wallet-hw3/)
 [![Последний релиз](https://img.shields.io/github/v/release/ortailss/mir-wallet-hw3?label=Релиз&color=56a8ff&style=for-the-badge)](https://github.com/ortailss/mir-wallet-hw3/releases/latest)
@@ -15,7 +15,7 @@
 
 ---
 
-## Что нового в M-Кошелёк 2.1
+## Что нового в M-Кошелёк 2.2
 
 - ⌚ **Теперь работает и на Wear OS (2 / 3 / 4 / 5)** — приложение само определяет, что запущено на Wear OS:
   - кнопка `MIR` запускает официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) **без изменения DPI**;

@@ -36,13 +36,26 @@ public final class MirPayHelper {
     }
 
     /**
-     * Returns true on Google Wear OS watches (Wear OS 2/3/4/5 declare FEATURE_WATCH
-     * and use ru.nspk.mirpay.wear). Huawei Watch 3/4 (HarmonyOS) returns false.
+     * Returns true ONLY on genuine Google Wear OS watches (checks for com.google.android.wearable
+     * shared library or installed ru.nspk.mirpay.wear). Non-Wear Android watches like Huawei Watch 3/4
+     * and Chinese Oppo Watch (ColorOS) return false even if they declare FEATURE_WATCH.
      */
     public static boolean isWearOs(Context ctx) {
+        if (isPackageInstalled(ctx, MIR_PAY_WEAR_PKG)) return true;
+        if (isPackageInstalled(ctx, MIR_PAY_PHONE_PKG)) return false;
         PackageManager pm = ctx.getPackageManager();
-        return pm.hasSystemFeature(PackageManager.FEATURE_WATCH)
-                || isPackageInstalled(ctx, MIR_PAY_WEAR_PKG);
+        try {
+            String[] libs = pm.getSystemSharedLibraryNames();
+            if (libs != null) {
+                for (String lib : libs) {
+                    if ("com.google.android.wearable".equals(lib)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     public static String getMirPayPkg(Context ctx) {

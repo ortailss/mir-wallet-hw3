@@ -56,19 +56,30 @@ public final class BarcodeEncoder {
         String f = (format == null) ? "" : format.trim().toUpperCase(java.util.Locale.US);
         if (FMT_QR.equals(f)) return FMT_QR;
         String clean = (code == null) ? "" : code.trim();
-        if (FMT_EAN13.equals(f) && isDigits(clean) && (clean.length() == 12 || clean.length() == 13)) {
+        if (FMT_EAN13.equals(f) && isDigits(clean)
+                && (clean.length() == 12 || (clean.length() == 13 && validEanCheckDigit(clean)))) {
             return FMT_EAN13;
         }
-        if (FMT_EAN8.equals(f) && isDigits(clean) && (clean.length() == 7 || clean.length() == 8)) {
+        if (FMT_EAN8.equals(f) && isDigits(clean)
+                && (clean.length() == 7 || (clean.length() == 8 && validEanCheckDigit(clean)))) {
             return FMT_EAN8;
         }
         if (FMT_CODE128.equals(f)) return FMT_CODE128;
-        // Auto-detect when unspecified or mismatched
+        // Auto-detect when unspecified or mismatched (invalid EAN check digits fall back to CODE_128)
         if (isDigits(clean)) {
             if (clean.length() == 13 && validEanCheckDigit(clean)) return FMT_EAN13;
             if (clean.length() == 8 && validEanCheckDigit(clean)) return FMT_EAN8;
         }
         return FMT_CODE128;
+    }
+
+    public static boolean isAsciiPrintable(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < 32 || c > 126) return false;
+        }
+        return true;
     }
 
     public static boolean isDigits(String s) {
@@ -154,12 +165,10 @@ public final class BarcodeEncoder {
      * (makes 16-digit X5/Magnit card numbers ~2x wider per bar -> scans effortlessly on watch screens).
      */
     private static boolean[] encodeCode128(String text) {
-        StringBuilder clean = new StringBuilder();
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c >= 32 && c <= 126) clean.append(c);
+        if (!isAsciiPrintable(text)) {
+            throw new IllegalArgumentException("Штрихкод Code 128 поддерживает только цифры и латиницу");
         }
-        String s = clean.length() > 0 ? clean.toString() : "0";
+        String s = text;
 
         int[] codes = new int[s.length() * 2 + 8];
         int count = 0;
@@ -235,8 +244,8 @@ public final class BarcodeEncoder {
         boolean[] modules = encode1D(fmt, code);
         int quiet = 8; // generous white quiet zone on left & right for POS scanners
         int totalMods = modules.length + quiet * 2;
-        float modW = (float) maxW / (float) totalMods;
-        int imgW = Math.max(totalMods, maxW);
+        int intScale = Math.max(1, maxW / totalMods);
+        int imgW = totalMods * intScale;
         int imgH = Math.max(60, maxH);
 
         Bitmap bmp = Bitmap.createBitmap(imgW, imgH, Bitmap.Config.ARGB_8888);
@@ -247,23 +256,10 @@ public final class BarcodeEncoder {
         p.setAntiAlias(false);
 
         int padY = Math.max(6, imgH / 12);
-        // Use exact integer module scaling when possible to avoid anti-alias blur
-        int intScale = imgW / totalMods;
-        if (intScale >= 1) {
-            int drawnW = totalMods * intScale;
-            int offsetX = (imgW - drawnW) / 2;
-            for (int i = 0; i < modules.length; i++) {
-                if (modules[i]) {
-                    int x0 = offsetX + (quiet + i) * intScale;
-                    c.drawRect(x0, padY, x0 + intScale, imgH - padY, p);
-                }
-            }
-        } else {
-            for (int i = 0; i < modules.length; i++) {
-                if (modules[i]) {
-                    float x0 = (quiet + i) * modW;
-                    c.drawRect(x0, padY, x0 + Math.max(1f, modW), imgH - padY, p);
-                }
+        for (int i = 0; i < modules.length; i++) {
+            if (modules[i]) {
+                int x0 = (quiet + i) * intScale;
+                c.drawRect(x0, padY, x0 + intScale, imgH - padY, p);
             }
         }
         return bmp;

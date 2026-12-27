@@ -10,6 +10,7 @@ import ipaddress
 import json
 import math
 import os
+import posixpath
 import re
 import secrets
 import socket
@@ -44,8 +45,11 @@ RFC1918_NETS = (
 MAX_APK_BYTES = 200 * 1024 * 1024
 MAX_SHELL_BYTES = 4 * 1024 * 1024
 MAX_HANDSHAKE_PACKETS = 16
+MAX_IGNORED_PACKETS = 256
 HCE_RE = re.compile(r"ru\.nspk\.mirpay/[A-Za-z0-9._$]+")
+HCE_WEAR_RE = re.compile(r"ru\.nspk\.mirpay\.wear/[A-Za-z0-9._$]+")
 TAG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_FALLBACK_TMP_DIR = None
 
 CMD_CNXN = 0x4E584E43
 CMD_AUTH = 0x48545541
@@ -141,18 +145,33 @@ def _writable_app_dir() -> str:
             return d
         except OSError:
             continue
-    return tempfile.gettempdir()
+    global _FALLBACK_TMP_DIR
+    if _FALLBACK_TMP_DIR is None:
+        _FALLBACK_TMP_DIR = tempfile.mkdtemp(prefix="mwallet-")
+        try:
+            os.chmod(_FALLBACK_TMP_DIR, 0o700)
+        except OSError:
+            pass
+    return _FALLBACK_TMP_DIR
 
 
 def load_or_create_rsa_key() -> dict:
     app_dir = _writable_app_dir()
-    key_paths = [
-        os.path.join(app_dir, "adbkey.json"),
-        os.path.expanduser("~/Documents/.m_wallet_adbkey.json"),  # migrate legacy key if present
-    ]
+    key_paths = (
+        [os.path.join(app_dir, "adbkey.json")]
+        if app_dir == _FALLBACK_TMP_DIR
+        else [
+            os.path.join(app_dir, "adbkey.json"),
+            os.path.expanduser("~/Documents/.m_wallet_adbkey.json"),  # migrate legacy key if present
+        ]
+    )
+    my_uid = os.getuid() if hasattr(os, "getuid") else None
     for key_path in key_paths:
         if os.path.exists(key_path) and not os.path.islink(key_path):
             try:
+                st = os.lstat(key_path)
+                if my_uid is not None and st.st_uid != my_uid:
+                    continue
                 with open(key_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if all(k in data for k in ("n", "e", "d")) and int(data["n"]).bit_length() == 2048:
@@ -233,6 +252,9 @@ def parse_private_target(raw: str):
 
 
 def is_allowed_url(u: str) -> bool:
+    low = (u or "").lower()
+    if any(bad in low for bad in ("..", "\\", "%2e", "%2f", "%5c")):
+        return False
     try:
         p = urllib.parse.urlparse(u)
     except Exception:
@@ -244,10 +266,11 @@ def is_allowed_url(u: str) -> bool:
     host = (p.hostname or "").lower()
     if host not in ALLOWED_HOSTS:
         return False
+    norm_path = posixpath.normpath(p.path or "/")
     if host == "github.com":
-        return p.path.startswith(f"/{GITHUB_REPO}/releases/")
+        return norm_path.startswith(f"/{GITHUB_REPO}/releases/")
     if host == "api.github.com":
-        return p.path.startswith(f"/repos/{GITHUB_REPO}/")
+        return norm_path.startswith(f"/repos/{GITHUB_REPO}/")
     return True
 
 
@@ -271,15 +294,80 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.0"})
     return _OPENER.open(req, timeout=timeout)
 
 
-def verify_apk_cert_pin(apk_path: str, expected_sha256: str):
-    """Verify ZIP structure, AndroidManifest.xml, and APK Signing Block v2/v3 signer cert SHA-256."""
+def parse_axml_package(buf: bytes) -> str:
+    if len(buf) < 8:
+        return ""
+    pos = struct.unpack_from("<H", buf, 2)[0]
+    strings = None
+    while 0 <= pos and pos + 8 <= len(buf):
+        ctype, chdr, csize = struct.unpack_from("<HHI", buf, pos)
+        if csize <= 8 or chdr < 8 or pos + csize > len(buf):
+            break
+        if ctype == 0x0001 and pos + 24 <= len(buf):
+            scount = struct.unpack_from("<I", buf, pos + 8)[0]
+            flags = struct.unpack_from("<I", buf, pos + 16)[0]
+            soff = struct.unpack_from("<I", buf, pos + 20)[0]
+            if scount > 20000 or pos + chdr + scount * 4 > len(buf):
+                break
+            is_utf8 = (flags & 0x100) != 0
+            strings = [""] * scount
+            sbase = pos + soff
+            for i in range(scount):
+                off = struct.unpack_from("<I", buf, pos + chdr + i * 4)[0]
+                p = sbase + off
+                if p < 0 or p + 2 >= len(buf):
+                    continue
+                if is_utf8:
+                    clen = buf[p]; p += 1
+                    if (clen & 0x80) and p < len(buf): p += 1
+                    if p >= len(buf): continue
+                    blen = buf[p]; p += 1
+                    if (blen & 0x80) and p < len(buf):
+                        blen = ((blen & 0x7F) << 8) | buf[p]; p += 1
+                    if p + blen <= len(buf):
+                        strings[i] = buf[p : p + blen].decode("utf-8", errors="ignore")
+                else:
+                    clen = struct.unpack_from("<H", buf, p)[0]; p += 2
+                    if (clen & 0x8000) and p + 2 <= len(buf):
+                        clen = ((clen & 0x7FFF) << 16) | struct.unpack_from("<H", buf, p)[0]; p += 2
+                    blen = clen * 2
+                    if blen <= 512 * 1024 and p + blen <= len(buf):
+                        strings[i] = buf[p : p + blen].decode("utf-16-le", errors="ignore")
+        elif ctype == 0x0102 and strings is not None and pos + 32 <= len(buf):
+            name_idx = struct.unpack_from("<I", buf, pos + 20)[0]
+            attr_start, attr_size, attr_cnt = struct.unpack_from("<HHH", buf, pos + 24)
+            if attr_size < 20 or attr_cnt > 200:
+                break
+            if name_idx < len(strings) and strings[name_idx] == "manifest":
+                ap = pos + chdr + attr_start
+                for _ in range(attr_cnt):
+                    if ap + 20 > len(buf):
+                        break
+                    aname_idx = struct.unpack_from("<I", buf, ap + 4)[0]
+                    atype = buf[ap + 15]
+                    adata = struct.unpack_from("<I", buf, ap + 16)[0]
+                    ap += attr_size
+                    if aname_idx < len(strings) and strings[aname_idx] == "package" and atype == 0x03 and adata < len(strings):
+                        return strings[adata]
+                return ""
+        pos += csize
+    return ""
+
+
+def verify_apk_cert_pin(apk_path: str, expected_pkg: str, expected_sha256: str):
+    """Verify ZIP structure, AndroidManifest.xml packageName, and strict APK Signing Block v2/v3 cert[0] + public_key."""
     with zipfile.ZipFile(apk_path, "r") as zf:
         if "AndroidManifest.xml" not in zf.namelist():
             raise RuntimeError("APK не содержит AndroidManifest.xml")
+        if expected_pkg:
+            manifest = zf.read("AndroidManifest.xml")[: 512 * 1024]
+            got_pkg = parse_axml_package(manifest)
+            if got_pkg != expected_pkg:
+                raise RuntimeError(f"Неверный пакет APK: {got_pkg!r} (ожидался {expected_pkg!r})")
 
     size = os.path.getsize(apk_path)
     tail_len = min(size, 65557)
@@ -318,6 +406,8 @@ def verify_apk_cert_pin(apk_path: str, expected_sha256: str):
             return None, pos
         return buf[pos + 4 : pos + 4 + l], pos + 4 + l
 
+    v2_blocks = 0
+    v3_blocks = 0
     pos = 8
     end = len(block) - 24
     while pos + 12 <= end:
@@ -328,31 +418,50 @@ def verify_apk_cert_pin(apk_path: str, expected_sha256: str):
         pair_id = struct.unpack_from("<I", block, pos)[0]
         val = block[pos + 4 : pos + pair_len]
         pos += pair_len
+        if pair_id == 0x1B93AD61:
+            raise RuntimeError("Неподдерживаемая схема подписи APK v3.1")
         if pair_id not in (0x7109871A, 0xF05368C0):
             continue
+        if pair_id == 0x7109871A:
+            v2_blocks += 1
+        else:
+            v3_blocks += 1
         signers, _ = read_lp(val, 0)
         if not signers:
-            continue
+            raise RuntimeError("Пустой блок подписантов APK")
         sp = 0
+        signer_count = 0
         while sp < len(signers):
             signer, sp = read_lp(signers, sp)
             if not signer:
-                break
-            signed_data, _ = read_lp(signer, 0)
+                raise RuntimeError("Повреждён signer в APK")
+            signed_data, next_pos = read_lp(signer, 0)
             if not signed_data:
-                continue
+                raise RuntimeError("Некорректный signed_data в APK")
+            if pair_id == 0xF05368C0:
+                # v3 signer has uint32 minSDK + uint32 maxSDK before signatures
+                next_pos += 8
+            _, pk_pos = read_lp(signer, next_pos)  # skip signatures
+            signer_pub_key, _ = read_lp(signer, pk_pos)
+            if not signer_pub_key:
+                raise RuntimeError("Отсутствует public_key подписанта APK")
             _, rest_pos = read_lp(signed_data, 0)  # skip digests
             certs, _ = read_lp(signed_data, rest_pos)
             if not certs:
-                continue
-            cp = 0
-            while cp < len(certs):
-                cert_der, cp = read_lp(certs, cp)
-                if not cert_der:
-                    break
-                if hashlib.sha256(cert_der).hexdigest().lower() == expected_sha256.lower():
-                    return
-    raise RuntimeError("Сертификат подписи APK не совпадает с доверенным")
+                raise RuntimeError("Отсутствуют сертификаты в APK")
+            cert0_der, _ = read_lp(certs, 0)  # STRICT: ONLY cert[0]
+            if not cert0_der:
+                raise RuntimeError("Некорректный cert[0] в APK")
+            if hashlib.sha256(cert0_der).hexdigest().lower() != expected_sha256.lower():
+                raise RuntimeError("Сертификат подписи APK не совпадает с доверенным")
+            # X.509 SubjectPublicKeyInfo DER is embedded verbatim inside cert0_der
+            if signer_pub_key not in cert0_der:
+                raise RuntimeError("Ключ подписанта APK не совпадает с cert[0]")
+            signer_count += 1
+        if signer_count == 0:
+            raise RuntimeError("Нет подписантов в блоке подписи APK")
+    if v2_blocks != 1 or v3_blocks > 1:
+        raise RuntimeError(f"Недопустимая структура блоков подписи APK (v2={v2_blocks}, v3={v3_blocks})")
 
 
 class ADB:
@@ -430,9 +539,13 @@ class ADB:
         lid = self.next_id
         self.next_id += 1
         self._write(CMD_OPEN, lid, 0, dest.encode() + b"\x00")
+        ignored = 0
         while True:
             cmd, arg0, arg1, _ = self._read()
             if arg1 != lid:
+                ignored += 1
+                if ignored > MAX_IGNORED_PACKETS:
+                    raise RuntimeError("Слишком много посторонних пакетов ADB")
                 continue
             if cmd == CMD_OKAY:
                 return lid, arg0
@@ -442,10 +555,15 @@ class ADB:
     def shell(self, cmd_str: str) -> str:
         lid, rid = self._open("shell:" + cmd_str)
         out = bytearray()
+        ignored = 0
         while True:
             cmd, _, arg1, data = self._read()
             if arg1 != lid:
+                ignored += 1
+                if ignored > MAX_IGNORED_PACKETS:
+                    raise RuntimeError("Слишком много посторонних пакетов ADB")
                 continue
+            ignored = 0
             if cmd == CMD_WRTE:
                 if len(out) + len(data) > MAX_SHELL_BYTES:
                     self._write(CMD_CLSE, lid, rid)
@@ -458,10 +576,15 @@ class ADB:
 
     def _sync_write(self, lid, rid, payload):
         self._write(CMD_WRTE, lid, rid, payload)
+        ignored = 0
         while True:
             cmd, _, arg1, data = self._read()
             if arg1 != lid:
+                ignored += 1
+                if ignored > MAX_IGNORED_PACKETS:
+                    raise RuntimeError("Слишком много посторонних пакетов ADB")
                 continue
+            ignored = 0
             if cmd == CMD_OKAY:
                 return
             if cmd == CMD_WRTE:
@@ -502,10 +625,15 @@ class ADB:
         if total > 0 and sent != total:
             raise RuntimeError(f"Передача прервана ({sent} из {total} байт)")
         self._sync_write(lid, rid, b"DONE" + struct.pack("<I", int(time.time())))
+        ignored = 0
         while True:
             cmd, _, arg1, resp = self._read()
             if arg1 != lid:
+                ignored += 1
+                if ignored > MAX_IGNORED_PACKETS:
+                    raise RuntimeError("Слишком много посторонних пакетов ADB")
                 continue
+            ignored = 0
             if cmd == CMD_WRTE:
                 self._write(CMD_OKAY, lid, rid)
                 if resp.startswith(b"FAIL"):
@@ -525,14 +653,14 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.1.0"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.0"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:
             loc = e.headers.get("Location", "")
             if "/releases/tag/" in loc:
                 tag = loc.split("/releases/tag/", 1)[1].split("?", 1)[0].strip()
-                if TAG_RE.match(tag):
+                if TAG_RE.match(tag) and tag not in (".", "..") and ".." not in tag:
                     return f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/MirWalletHW3.apk", tag
     except Exception:
         pass
@@ -545,9 +673,9 @@ def latest_wallet_apk():
     raise RuntimeError("MirWalletHW3.apk не найден в последнем релизе GitHub")
 
 
-def install_apk(adb: ADB, label: str, url: str, remote: str, expected_cert: str, replace_pkg: str, huawei_workaround: bool):
+def install_apk(adb: ADB, label: str, url: str, remote: str, expected_pkg: str, expected_cert: str, replace_pkg: str, huawei_workaround: bool):
     print(f"Скачивание {label}...")
-    tmp_path = os.path.join(_writable_app_dir(), f"tmp_{secrets.token_hex(6)}.apk")
+    tmp_path = os.path.join(_writable_app_dir(), f"tmp_{secrets.token_hex(8)}.apk")
     try:
         with secure_open(url, timeout=180) as r:
             try:
@@ -558,7 +686,9 @@ def install_apk(adb: ADB, label: str, url: str, remote: str, expected_cert: str,
                 raise RuntimeError("Файл превышает допустимый размер")
             got = 0
             magic = bytearray()
-            with open(tmp_path, "wb") as out_f:
+            oflags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(tmp_path, oflags, 0o600)
+            with os.fdopen(fd, "wb") as out_f:
                 while True:
                     chunk = r.read(32768)
                     if not chunk:
@@ -577,7 +707,7 @@ def install_apk(adb: ADB, label: str, url: str, remote: str, expected_cert: str,
                 raise RuntimeError(f"Загрузка прервана ({got} из {total} байт)")
 
         print(f"Проверка подписи {label}...")
-        verify_apk_cert_pin(tmp_path, expected_cert)
+        verify_apk_cert_pin(tmp_path, expected_pkg, expected_cert)
 
         print(f"Передача {label} на часы...")
         pushed = False
@@ -660,7 +790,13 @@ def auto_discover_adb():
             payload = b"host::\x00"
             hdr = struct.pack("<6I", CMD_CNXN, 0x01000000, 4096, len(payload), sum(payload), CMD_CNXN ^ 0xFFFFFFFF)
             s.sendall(hdr + payload)
-            if s.recv(4) in (b"CNXN", b"AUTH"):
+            resp = bytearray()
+            while len(resp) < 4:
+                ch = s.recv(4 - len(resp))
+                if not ch:
+                    break
+                resp += ch
+            if bytes(resp) in (b"CNXN", b"AUTH"):
                 return f"{target_ip}:5555"
         except Exception:
             return None
@@ -745,14 +881,23 @@ def main():
             if wear_wallet:
                 url, ver = latest_wallet_apk()
                 install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk",
-                            PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", False)
-                p_out = adb.shell("appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow")
+                            "ru.hw3.mirpaywallet", PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", False)
+                p_out = adb.shell("cmd appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow")
+                if any(w in p_out for w in ("Exception", "Error", "Unknown")):
+                    p_out = adb.shell("appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow")
                 if any(w in p_out for w in ("Exception", "Error")):
                     print("ℹ Право на обновления запросится при первом обновлении на часах.")
                 else:
                     print("✓ Разрешены обновления из M-Кошелька.")
             install_apk(adb, "Mir Pay для часов", MIRPAY_WEAR, "/data/local/tmp/mirpay_wear.apk",
-                        PIN_MIRPAY_CERT_SHA256, "", False)
+                        "ru.nspk.mirpay.wear", PIN_MIRPAY_CERT_SHA256, "", False)
+            nfc_dump = adb.shell("dumpsys nfc")
+            wm = HCE_WEAR_RE.search(nfc_dump)
+            if wm:
+                hce = wm.group(0)
+                adb.shell(f"settings put secure nfc_payment_default_component '{hce}'")
+                adb.shell("settings put secure nfc_payment_foreground 0")
+                print(f"✓ Основной NFC назначен: {hce}")
             b_out = adb.shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore")
             if any(w in b_out for w in ("Unknown", "Error", "Exception")):
                 print("ℹ Фикс RUN_ANY_IN_BACKGROUND не поддерживается на этой версии Wear OS (не критично).")
@@ -762,9 +907,9 @@ def main():
         else:
             url, ver = latest_wallet_apk()
             install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk",
-                        PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", True)
+                        "ru.hw3.mirpaywallet", PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", True)
             install_apk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE, "/data/local/tmp/mirpay.apk",
-                        PIN_MIRPAY_CERT_SHA256, "", True)
+                        "ru.nspk.mirpay", PIN_MIRPAY_CERT_SHA256, "", True)
             print("Настройка прав, DPI, NFC и отключение камеры Mir Pay...")
             for c in [
                 "pm enable com.android.packageinstaller",

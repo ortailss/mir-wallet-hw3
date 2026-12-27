@@ -20,7 +20,9 @@ import java.util.UUID;
  */
 public final class LoyaltyStore {
     public static final int MAX_CARDS = 60;
+    public static final int MAX_QR_UTF8_BYTES = 271;
     private static final String FILE_NAME = "loyalty_cards.json";
+    private static final Object LOCK = new Object();
 
     public static final class Card {
         public final String id;
@@ -31,12 +33,26 @@ public final class LoyaltyStore {
         public final boolean darkText;
 
         public Card(String id, String name, String code, String format, int bgColor, boolean darkText) {
-            this.id = (id != null && !id.isEmpty()) ? id : UUID.randomUUID().toString().substring(0, 8);
+            String cid = cleanId(id, 24);
+            this.id = !cid.isEmpty() ? cid : UUID.randomUUID().toString().substring(0, 8);
             this.name = cleanText(name, 36);
             this.code = cleanCode(code, 220);
             this.format = BarcodeEncoder.normalizeFormat(format, this.code);
             this.bgColor = (bgColor == 0) ? 0xFF1F2B3D : (bgColor | 0xFF000000);
             this.darkText = darkText;
+        }
+
+        public void validate() {
+            if (name.isEmpty() || code.isEmpty()) {
+                throw new IllegalArgumentException("Укажите название и номер карты");
+            }
+            if (BarcodeEncoder.FMT_QR.equals(format)) {
+                if (code.getBytes(StandardCharsets.UTF_8).length > MAX_QR_UTF8_BYTES) {
+                    throw new IllegalArgumentException("QR-код слишком длинный (макс. " + MAX_QR_UTF8_BYTES + " байт)");
+                }
+            } else if (!BarcodeEncoder.isAsciiPrintable(code)) {
+                throw new IllegalArgumentException("Штрихкод поддерживает только цифры и латиницу (для кириллицы выберите QR)");
+            }
         }
 
         public JSONObject toJson() throws Exception {
@@ -69,131 +85,163 @@ public final class LoyaltyStore {
         this.file = new File(ctx.getApplicationContext().getFilesDir(), FILE_NAME);
     }
 
-    public synchronized List<Card> list() {
-        List<Card> out = new ArrayList<>();
-        if (!file.exists()) return out;
-        try {
-            String raw = readUtf8(file);
-            JSONArray arr = new JSONArray(raw);
-            for (int i = 0; i < arr.length() && out.size() < MAX_CARDS; i++) {
-                Card c = Card.fromJson(arr.optJSONObject(i));
-                if (c != null) out.add(c);
+    public List<Card> list() {
+        synchronized (LOCK) {
+            try {
+                return readListStrict();
+            } catch (Throwable ignored) {
+                return new ArrayList<>();
             }
-        } catch (Throwable ignored) {
+        }
+    }
+
+    private List<Card> readListStrict() throws Exception {
+        List<Card> out = new ArrayList<>();
+        if (!file.exists() || file.length() == 0) return out;
+        String raw = readUtf8(file);
+        JSONArray arr = new JSONArray(raw);
+        for (int i = 0; i < arr.length() && out.size() < MAX_CARDS; i++) {
+            Card c = Card.fromJson(arr.optJSONObject(i));
+            if (c != null) out.add(c);
         }
         return out;
     }
 
-    public synchronized int count() {
+    public int count() {
         return list().size();
     }
 
-    public synchronized Card upsert(Card card) throws Exception {
-        if (card == null || card.name.isEmpty() || card.code.isEmpty()) {
-            throw new IllegalArgumentException("Укажите название и номер карты");
-        }
-        List<Card> items = list();
-        int idx = -1;
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).id.equals(card.id)) {
-                idx = i;
-                break;
-            }
-        }
-        if (idx >= 0) {
-            items.set(idx, card);
-        } else {
-            if (items.size() >= MAX_CARDS) {
-                throw new IllegalStateException("Достигнут лимит карт (" + MAX_CARDS + ")");
-            }
-            items.add(0, card);
-        }
-        save(items);
-        return card;
-    }
-
-    public synchronized boolean delete(String id) throws Exception {
-        if (id == null || id.isEmpty()) return false;
-        List<Card> items = list();
-        boolean removed = false;
-        for (int i = items.size() - 1; i >= 0; i--) {
-            if (items.get(i).id.equals(id)) {
-                items.remove(i);
-                removed = true;
-            }
-        }
-        if (removed) save(items);
-        return removed;
-    }
-
-    public synchronized boolean move(String id, int delta) throws Exception {
-        if (id == null || delta == 0) return false;
-        List<Card> items = list();
-        int idx = -1;
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).id.equals(id)) {
-                idx = i;
-                break;
-            }
-        }
-        if (idx < 0) return false;
-        int target = idx + (delta < 0 ? -1 : 1);
-        if (target < 0 || target >= items.size()) return false;
-        Card c = items.remove(idx);
-        items.add(target, c);
-        save(items);
-        return true;
-    }
-
-    public synchronized boolean reorder(List<String> orderedIds) throws Exception {
-        if (orderedIds == null || orderedIds.isEmpty()) return false;
-        List<Card> items = list();
-        if (items.size() <= 1) return false;
-        java.util.Map<String, Card> byId = new java.util.LinkedHashMap<>();
-        for (Card c : items) {
-            byId.put(c.id, c);
-        }
-        List<Card> reordered = new ArrayList<>(items.size());
-        for (String id : orderedIds) {
-            if (id == null) continue;
-            Card c = byId.remove(id);
-            if (c != null) reordered.add(c);
-        }
-        // Preserve any cards not mentioned in orderedIds (prevents accidental loss)
-        reordered.addAll(byId.values());
-        save(reordered);
-        return true;
-    }
-
-    public synchronized int importJson(JSONArray arr, boolean replace) throws Exception {
-        if (arr == null) throw new IllegalArgumentException("Пустой список карт");
-        List<Card> items = replace ? new ArrayList<>() : list();
-        int added = 0;
-        for (int i = 0; i < arr.length() && items.size() < MAX_CARDS; i++) {
-            Card c = Card.fromJson(arr.optJSONObject(i));
-            if (c == null) continue;
-            boolean dup = false;
-            for (Card ex : items) {
-                if (ex.name.equalsIgnoreCase(c.name) && ex.code.equals(c.code)) {
-                    dup = true;
+    public Card upsert(Card card) throws Exception {
+        if (card == null) throw new IllegalArgumentException("Укажите название и номер карты");
+        card.validate();
+        synchronized (LOCK) {
+            List<Card> items = readListStrict();
+            int idx = -1;
+            for (int i = 0; i < items.size(); i++) {
+                if (items.get(i).id.equals(card.id)) {
+                    idx = i;
                     break;
                 }
             }
-            if (!dup) {
-                items.add(c);
-                added++;
+            if (idx >= 0) {
+                items.set(idx, card);
+            } else {
+                if (items.size() >= MAX_CARDS) {
+                    throw new IllegalStateException("Достигнут лимит карт (" + MAX_CARDS + ")");
+                }
+                items.add(0, card);
             }
+            save(items);
+            return card;
         }
-        save(items);
-        return added;
     }
 
-    public synchronized JSONArray toJsonArray() throws Exception {
-        JSONArray arr = new JSONArray();
-        for (Card c : list()) {
-            arr.put(c.toJson());
+    public boolean delete(String id) throws Exception {
+        String cid = cleanId(id, 24);
+        if (cid.isEmpty()) return false;
+        synchronized (LOCK) {
+            List<Card> items = readListStrict();
+            boolean removed = false;
+            for (int i = items.size() - 1; i >= 0; i--) {
+                if (items.get(i).id.equals(cid)) {
+                    items.remove(i);
+                    removed = true;
+                }
+            }
+            if (removed) save(items);
+            return removed;
         }
-        return arr;
+    }
+
+    public boolean move(String id, int delta) throws Exception {
+        String cid = cleanId(id, 24);
+        if (cid.isEmpty() || delta == 0) return false;
+        synchronized (LOCK) {
+            List<Card> items = readListStrict();
+            int idx = -1;
+            for (int i = 0; i < items.size(); i++) {
+                if (items.get(i).id.equals(cid)) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0) return false;
+            int target = idx + (delta < 0 ? -1 : 1);
+            if (target < 0 || target >= items.size()) return false;
+            Card c = items.remove(idx);
+            items.add(target, c);
+            save(items);
+            return true;
+        }
+    }
+
+    public boolean reorder(List<String> orderedIds) throws Exception {
+        if (orderedIds == null || orderedIds.isEmpty()) return false;
+        synchronized (LOCK) {
+            List<Card> items = readListStrict();
+            if (items.size() <= 1) return false;
+            java.util.Map<String, Card> byId = new java.util.LinkedHashMap<>();
+            for (Card c : items) {
+                byId.put(c.id, c);
+            }
+            List<Card> reordered = new ArrayList<>(items.size());
+            for (String id : orderedIds) {
+                String cid = cleanId(id, 24);
+                if (cid.isEmpty()) continue;
+                Card c = byId.remove(cid);
+                if (c != null) reordered.add(c);
+            }
+            reordered.addAll(byId.values());
+            save(reordered);
+            return true;
+        }
+    }
+
+    public int importJson(JSONArray arr, boolean replace) throws Exception {
+        if (arr == null) throw new IllegalArgumentException("Пустой список карт");
+        List<Card> incoming = new ArrayList<>();
+        for (int i = 0; i < arr.length() && incoming.size() < MAX_CARDS; i++) {
+            Card c = Card.fromJson(arr.optJSONObject(i));
+            if (c == null) continue;
+            try {
+                c.validate();
+                incoming.add(c);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        if (replace && incoming.isEmpty()) {
+            throw new IllegalArgumentException("В файле не найдено корректных карт");
+        }
+        synchronized (LOCK) {
+            List<Card> items = replace ? new ArrayList<>() : readListStrict();
+            int added = 0;
+            for (Card c : incoming) {
+                if (items.size() >= MAX_CARDS) break;
+                boolean dup = false;
+                for (Card ex : items) {
+                    if (ex.name.equalsIgnoreCase(c.name) && ex.code.equals(c.code)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) {
+                    items.add(c);
+                    added++;
+                }
+            }
+            save(items);
+            return added;
+        }
+    }
+
+    public JSONArray toJsonArray() throws Exception {
+        synchronized (LOCK) {
+            JSONArray arr = new JSONArray();
+            for (Card c : list()) {
+                arr.put(c.toJson());
+            }
+            return arr;
+        }
     }
 
     private void save(List<Card> items) throws Exception {
@@ -225,6 +273,19 @@ public final class LoyaltyStore {
             }
         }
         return new String(baos.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private static String cleanId(String s, int maxLen) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length() && sb.length() < maxLen; i++) {
+            char c = s.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private static String cleanText(String s, int maxLen) {

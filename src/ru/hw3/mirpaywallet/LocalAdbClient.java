@@ -50,6 +50,7 @@ public final class LocalAdbClient implements Closeable {
     private static final int MAX_PACKET_SIZE = 4 * 1024 * 1024;
     private static final int MAX_SHELL_BYTES = 4 * 1024 * 1024;
     private static final int MAX_HANDSHAKE_PACKETS = 16;
+    private static final int MAX_IGNORED_PACKETS = 256;
 
     private static final byte[] SHA1_DIGEST_INFO_PREFIX = new byte[] {
         0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
@@ -151,9 +152,14 @@ public final class LocalAdbClient implements Closeable {
         int[] ids = openStream("shell:" + command);
         int localId = ids[0], remoteId = ids[1];
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        int ignored = 0;
         while (true) {
             Packet p = readPacket();
-            if (p.arg1 != localId) continue;
+            if (p.arg1 != localId) {
+                if (++ignored > MAX_IGNORED_PACKETS) throw new IOException("Слишком много посторонних пакетов ADB");
+                continue;
+            }
+            ignored = 0;
             if (p.cmd == CMD_WRTE) {
                 if (baos.size() + p.data.length > MAX_SHELL_BYTES) {
                     writePacket(CMD_CLSE, localId, remoteId, null);
@@ -224,9 +230,14 @@ public final class LocalAdbClient implements Closeable {
         putIntLE(done, 4, (int) (System.currentTimeMillis() / 1000L));
         writeSync(localId, remoteId, done);
 
+        int ignored = 0;
         while (true) {
             Packet p = readPacket();
-            if (p.arg1 != localId) continue;
+            if (p.arg1 != localId) {
+                if (++ignored > MAX_IGNORED_PACKETS) throw new IOException("Слишком много посторонних пакетов ADB");
+                continue;
+            }
+            ignored = 0;
             if (p.cmd == CMD_WRTE) {
                 writePacket(CMD_OKAY, localId, remoteId, null);
                 if (p.data.length >= 4 && "FAIL".equals(new String(p.data, 0, 4, StandardCharsets.US_ASCII))) {
@@ -245,9 +256,13 @@ public final class LocalAdbClient implements Closeable {
     private int[] openStream(String dest) throws IOException {
         int localId = nextLocalId++;
         writePacket(CMD_OPEN, localId, 0, (dest + "\0").getBytes(StandardCharsets.UTF_8));
+        int ignored = 0;
         while (true) {
             Packet p = readPacket();
-            if (p.arg1 != localId) continue;
+            if (p.arg1 != localId) {
+                if (++ignored > MAX_IGNORED_PACKETS) throw new IOException("Слишком много посторонних пакетов ADB");
+                continue;
+            }
             if (p.cmd == CMD_OKAY) return new int[] { localId, p.arg0 };
             if (p.cmd == CMD_CLSE) throw new IOException("Поток " + dest + " отклонён");
         }
@@ -255,9 +270,14 @@ public final class LocalAdbClient implements Closeable {
 
     private void writeSync(int localId, int remoteId, byte[] payload) throws IOException {
         writePacket(CMD_WRTE, localId, remoteId, payload);
+        int ignored = 0;
         while (true) {
             Packet p = readPacket();
-            if (p.arg1 != localId) continue;
+            if (p.arg1 != localId) {
+                if (++ignored > MAX_IGNORED_PACKETS) throw new IOException("Слишком много посторонних пакетов ADB");
+                continue;
+            }
+            ignored = 0;
             if (p.cmd == CMD_OKAY) return;
             if (p.cmd == CMD_WRTE) {
                 writePacket(CMD_OKAY, localId, remoteId, null);

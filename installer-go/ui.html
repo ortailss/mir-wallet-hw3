@@ -82,10 +82,16 @@
 </div>
 
 <script>
-const TOKEN = new URLSearchParams(location.search).get('token') || '';
-if (TOKEN && history.replaceState) {
-  try { history.replaceState(null, '', '/'); } catch (e) {}
-}
+const TOKEN = (function() {
+  const h = (location.hash || '').replace(/^#/, '');
+  const hp = new URLSearchParams(h).get('token');
+  if (hp) return hp;
+  const qp = new URLSearchParams(location.search).get('token') || '';
+  if (qp && history.replaceState) {
+    try { history.replaceState(null, '', '/#token=' + encodeURIComponent(qp)); } catch (e) {}
+  }
+  return qp;
+})();
 let mode = 'huawei';
 let pollTimer = null;
 let pollFails = 0;

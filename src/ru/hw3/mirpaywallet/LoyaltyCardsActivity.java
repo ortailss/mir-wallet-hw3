@@ -5,17 +5,20 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -63,9 +66,11 @@ public final class LoyaltyCardsActivity extends Activity {
     }
 
     @Override
-    protected void onStop() {
-        stopWebServer();
-        super.onStop();
+    protected void onStart() {
+        super.onStart();
+        if (mode == MODE_QR_SYNC && (webServer == null || !webServer.isRunning())) {
+            showQrStoppedScreen("Сессия завершена");
+        }
     }
 
     @Override
@@ -217,26 +222,28 @@ public final class LoyaltyCardsActivity extends Activity {
         int padV = (int) (size * 0.09f);
         root.setPadding(padH, padV, padH, padV);
 
-        // Top store badge
+        // Top store badge (clamped width so long store names never clip on round bezel)
         TextView badge = new TextView(this);
         badge.setText(card.name);
         badge.setTextColor(card.darkText ? 0xFF141518 : Color.WHITE);
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.052f);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.048f);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
         badge.setGravity(Gravity.CENTER);
         badge.setSingleLine(true);
-        badge.setPadding(dp(14), dp(4), dp(14), dp(4));
+        badge.setEllipsize(TextUtils.TruncateAt.END);
+        badge.setMaxWidth((int) (size * 0.56f));
+        badge.setPadding(dp(12), dp(4), dp(12), dp(4));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(card.bgColor);
         bg.setCornerRadius(dp(16));
         badge.setBackground(bg);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        blp.bottomMargin = (int) (size * 0.03f);
+        blp.bottomMargin = (int) (size * 0.025f);
         root.addView(badge, blp);
 
-        // Vector-crisp barcode or QR bitmap
-        int codeW = isQr ? (int) (size * 0.54f) : (int) (size * 0.86f);
+        // Vector-crisp barcode or QR bitmap (nearest-neighbor scaling, zero blur)
+        int codeW = isQr ? (int) (size * 0.52f) : (int) (size * 0.86f);
         int codeH = isQr ? codeW : (int) (size * 0.36f);
         try {
             activeBitmap = BarcodeEncoder.renderCardCode(card.format, card.code, codeW, codeH);
@@ -246,38 +253,48 @@ public final class LoyaltyCardsActivity extends Activity {
             return;
         }
         ImageView iv = new ImageView(this);
-        iv.setImageBitmap(activeBitmap);
+        BitmapDrawable bd = new BitmapDrawable(getResources(), activeBitmap);
+        bd.setFilterBitmap(false);
+        iv.setImageDrawable(bd);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(codeW, codeH);
         root.addView(iv, ilp);
 
         // Large human-readable digits below barcode (for manual cashier entry if laser scanner fails)
         TextView num = new TextView(this);
-        num.setText(formatDisplayCode(card.code));
+        String dispCode = formatDisplayCode(card.code);
+        num.setText(dispCode);
         num.setTextColor(0xFF111111);
         num.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        float numPx = card.code.length() > 18 ? (size * 0.040f) : (size * 0.054f);
+        num.setSingleLine(true);
+        num.setEllipsize(TextUtils.TruncateAt.END);
+        float numPx = dispCode.length() > 22 ? (size * 0.036f)
+                : (dispCode.length() > 16 ? (size * 0.044f) : (size * 0.052f));
         num.setTextSize(TypedValue.COMPLEX_UNIT_PX, numPx);
         num.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams nlp = matchWrap();
-        nlp.topMargin = (int) (size * 0.025f);
+        nlp.topMargin = (int) (size * 0.022f);
         root.addView(num, nlp);
 
         TextView tapHint = new TextView(this);
         tapHint.setText("тап — к оплате NFC");
         tapHint.setTextColor(0xFF66707F);
-        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.034f);
+        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.033f);
         tapHint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = matchWrap();
-        tlp.topMargin = (int) (size * 0.015f);
+        tlp.topMargin = (int) (size * 0.012f);
         root.addView(tapHint, tlp);
 
-        // Single tap -> straight back to NFC payment screen; swipe down/right -> back to cards list
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        // Tap -> straight back to NFC payment screen; swipe down/right -> back to cards list
         root.setOnTouchListener((v, ev) -> {
             int act = ev.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) {
                 downX = ev.getX();
                 downY = ev.getY();
+                return true;
+            }
+            if (act == MotionEvent.ACTION_CANCEL) {
                 return true;
             }
             if (act == MotionEvent.ACTION_UP) {
@@ -288,7 +305,7 @@ public final class LoyaltyCardsActivity extends Activity {
                     showListScreen();
                     return true;
                 }
-                if (dx * dx + dy * dy < 32f * 32f) {
+                if (dx * dx + dy * dy <= (float) (touchSlop * touchSlop)) {
                     vibrateShort(25);
                     finish(); // Instant jump to NFC READY!
                 }
@@ -317,12 +334,26 @@ public final class LoyaltyCardsActivity extends Activity {
         int pad = (int) (size * 0.08f);
         root.setPadding(pad, pad, pad, pad);
 
-        webServer = new LoyaltyWebServer(this, store, totalCount -> main.post(() -> {
-            vibrateShort(30);
-            if (syncCountView != null) {
-                syncCountView.setText("Карт на часах: " + totalCount);
+        webServer = new LoyaltyWebServer(this, store, new LoyaltyWebServer.Listener() {
+            @Override
+            public void onCardsChanged(int totalCount) {
+                main.post(() -> {
+                    vibrateShort(30);
+                    if (syncCountView != null) {
+                        syncCountView.setText("Карт на часах: " + totalCount);
+                    }
+                });
             }
-        }));
+
+            @Override
+            public void onServerStopped(String reason) {
+                main.post(() -> {
+                    if (mode == MODE_QR_SYNC) {
+                        showQrStoppedScreen(reason);
+                    }
+                });
+            }
+        });
 
         String url;
         try {
@@ -360,7 +391,9 @@ public final class LoyaltyCardsActivity extends Activity {
         int qrPx = (int) (size * 0.50f);
         activeBitmap = QrEncoder.renderBitmap(url, qrPx);
         ImageView qrIv = new ImageView(this);
-        qrIv.setImageBitmap(activeBitmap);
+        BitmapDrawable qbd = new BitmapDrawable(getResources(), activeBitmap);
+        qbd.setFilterBitmap(false);
+        qrIv.setImageDrawable(qbd);
         qrIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         GradientDrawable qrFrame = new GradientDrawable();
         qrFrame.setColor(Color.WHITE);
@@ -395,9 +428,41 @@ public final class LoyaltyCardsActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
+    private void showQrStoppedScreen(String reason) {
+        stopWebServer();
+        recycleBitmap();
+        container.removeAllViews();
+        container.setBackgroundColor(Color.BLACK);
+
+        int size = Math.min(getScreenW(), getScreenH());
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        int pad = (int) (size * 0.12f);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView msg = new TextView(this);
+        msg.setText((reason != null ? reason : "Сессия завершена") + "\n\nЗапустите QR заново, чтобы продолжить.");
+        msg.setTextColor(Color.WHITE);
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        msg.setGravity(Gravity.CENTER);
+        root.addView(msg);
+
+        TextView retry = makePill("Запустить снова", 0xFF102B1F, 0xFF2EE58C, 0x662EE58C, 12, dp(10));
+        retry.setOnClickListener(v -> showQrSyncScreen());
+        root.addView(retry);
+
+        TextView back = makePill("К списку карт", 0xFF1D222B, 0xFFDCE6F2, 0x26FFFFFF, 12, dp(10));
+        back.setOnClickListener(v -> showListScreen());
+        root.addView(back);
+
+        container.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
     private static String formatDisplayCode(String code) {
         if (code == null) return "";
-        if (BarcodeEncoder.isDigits(code) && code.length() >= 12 && code.length() <= 20) {
+        if (BarcodeEncoder.isDigits(code) && code.length() >= 12 && code.length() <= 24) {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < code.length(); i++) {
                 if (i > 0 && i % 4 == 0) sb.append(' ');

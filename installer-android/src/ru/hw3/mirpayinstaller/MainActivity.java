@@ -29,6 +29,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -47,8 +48,11 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Enumeration;
@@ -78,6 +82,7 @@ public final class MainActivity extends Activity {
             "4b8b35adbd948a1ea6ac716cc48c142dbe19ab980cf6aaa69f3f9e46093c6aec";
     private static final long MAX_APK_BYTES = 200L * 1024L * 1024L;
     private static final Pattern HCE_PATTERN = Pattern.compile("ru\\.nspk\\.mirpay/[A-Za-z0-9._$]+");
+    private static final Pattern HCE_WEAR_PATTERN = Pattern.compile("ru\\.nspk\\.mirpay\\.wear/[A-Za-z0-9._$]+");
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences sp;
@@ -372,11 +377,15 @@ public final class MainActivity extends Activity {
             s.getOutputStream().write(payload);
             s.getOutputStream().flush();
             byte[] resp = new byte[4];
-            int n = s.getInputStream().read(resp);
-            if (n == 4) {
-                String tag = new String(resp, StandardCharsets.US_ASCII);
-                return "CNXN".equals(tag) || "AUTH".equals(tag);
+            InputStream is = s.getInputStream();
+            int off = 0;
+            while (off < 4) {
+                int r = is.read(resp, off, 4 - off);
+                if (r < 0) return false;
+                off += r;
             }
+            String tag = new String(resp, StandardCharsets.US_ASCII);
+            return "CNXN".equals(tag) || "AUTH".equals(tag);
         } catch (Throwable ignored) {
         }
         return false;
@@ -464,6 +473,14 @@ public final class MainActivity extends Activity {
                     if (doMir) {
                         streamInstallApk(adb, "Mir Pay для часов", MIRPAY_WEAR_URL, "/data/local/tmp/mirpay_wear.apk",
                                 "ru.nspk.mirpay.wear", PIN_MIRPAY_CERT_SHA256, null, false);
+                        String nfcDump = adb.shell("dumpsys nfc");
+                        Matcher wm = HCE_WEAR_PATTERN.matcher(nfcDump);
+                        if (wm.find()) {
+                            String hce = wm.group(0);
+                            adb.shell("settings put secure nfc_payment_default_component '" + hce + "'");
+                            adb.shell("settings put secure nfc_payment_foreground 0");
+                            appendLog("✓ Основной NFC назначен: " + hce);
+                        }
                     }
                     if (doBat) {
                         String bOut = adb.shell("cmd appops set ru.nspk.mirpay.wear RUN_ANY_IN_BACKGROUND ignore");
@@ -576,6 +593,9 @@ public final class MainActivity extends Activity {
 
         ByteBuffer bb = ByteBuffer.wrap(block).order(ByteOrder.LITTLE_ENDIAN);
         MessageDigest md = MessageDigest.getInstance("SHA-256");
+        CertificateFactory cf = CertificateFactory.getInstance("X.509");
+        int v2Blocks = 0;
+        int v3Blocks = 0;
         int pos = 8;
         int end = block.length - 24;
         while (pos + 12 <= end) {
@@ -587,43 +607,71 @@ public final class MainActivity extends Activity {
             int valOff = pos + 4;
             int valEnd = pos + pairLen;
             pos = valEnd;
+            if (id == 0x1b93ad61) throw new SecurityException("Неподдерживаемая схема подписи v3.1");
             if (id != 0x7109871a && id != 0xf05368c0) continue;
+            if (id == 0x7109871a) v2Blocks++;
+            if (id == 0xf05368c0) v3Blocks++;
 
-            if (valOff + 4 > valEnd) continue;
+            if (valOff + 4 > valEnd) throw new SecurityException("Повреждён блок подписи APK");
             int signersLen = bb.getInt(valOff);
             int sp = valOff + 4;
-            int sEnd = Math.min(valEnd, sp + signersLen);
-            while (sp + 4 <= sEnd) {
+            int sEnd = sp + signersLen;
+            if (signersLen <= 0 || sEnd > valEnd) throw new SecurityException("Пустой блок подписантов APK");
+            int signerCount = 0;
+            while (sp < sEnd) {
+                if (sp + 4 > sEnd) throw new SecurityException("Повреждён signer в APK");
                 int signerLen = bb.getInt(sp);
                 sp += 4;
-                if (signerLen < 4 || sp + signerLen > sEnd) break;
+                if (signerLen < 12 || sp + signerLen > sEnd) throw new SecurityException("Некорректный signer в APK");
                 int signerEnd = sp + signerLen;
+
                 int sdLen = bb.getInt(sp);
                 int sdp = sp + 4;
-                sp = signerEnd;
-                if (sdLen < 8 || sdp + sdLen > signerEnd) continue;
                 int sdEnd = sdp + sdLen;
+                if (sdLen < 12 || sdEnd > signerEnd) throw new SecurityException("Некорректный signed_data в APK");
+
+                int sigPos = (id == 0xf05368c0) ? (sdEnd + 8) : sdEnd;
+                if (sigPos + 4 > signerEnd) throw new SecurityException("Отсутствует блок signatures в APK");
+                int sigsLen = bb.getInt(sigPos);
+                int pkPos = sigPos + 4 + sigsLen;
+                if (sigsLen < 0 || pkPos + 4 > signerEnd) throw new SecurityException("Отсутствует public_key в APK");
+                int pkLen = bb.getInt(pkPos);
+                pkPos += 4;
+                if (pkLen <= 0 || pkPos + pkLen > signerEnd) throw new SecurityException("Некорректный public_key в APK");
+                byte[] signerPubKey = new byte[pkLen];
+                System.arraycopy(block, pkPos, signerPubKey, 0, pkLen);
+
                 int digestsLen = bb.getInt(sdp);
                 int cp = sdp + 4 + digestsLen;
-                if (digestsLen < 0 || cp + 4 > sdEnd) continue;
+                if (digestsLen < 0 || cp + 4 > sdEnd) throw new SecurityException("Некорректный блок digests в APK");
                 int certsLen = bb.getInt(cp);
                 cp += 4;
-                int cEnd = Math.min(sdEnd, cp + certsLen);
-                while (cp + 4 <= cEnd) {
-                    int certLen = bb.getInt(cp);
-                    cp += 4;
-                    if (certLen <= 0 || cp + certLen > cEnd) break;
-                    md.reset();
-                    md.update(block, cp, certLen);
-                    byte[] d = md.digest();
-                    StringBuilder hex = new StringBuilder(64);
-                    for (byte b : d) hex.append(String.format(Locale.US, "%02x", b & 0xff));
-                    if (expectedCertSha256.equalsIgnoreCase(hex.toString())) return;
-                    cp += certLen;
+                int cEnd = cp + certsLen;
+                if (certsLen <= 4 || cEnd > sdEnd) throw new SecurityException("Отсутствуют сертификаты в APK");
+                int cert0Len = bb.getInt(cp);
+                cp += 4;
+                if (cert0Len <= 0 || cp + cert0Len > cEnd) throw new SecurityException("Некорректный cert[0] в APK");
+
+                md.reset();
+                md.update(block, cp, cert0Len);
+                byte[] d = md.digest();
+                StringBuilder hex = new StringBuilder(64);
+                for (byte b : d) hex.append(String.format(Locale.US, "%02x", b & 0xff));
+                if (!expectedCertSha256.equalsIgnoreCase(hex.toString())) {
+                    throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
                 }
+                Certificate cert = cf.generateCertificate(new ByteArrayInputStream(block, cp, cert0Len));
+                if (!Arrays.equals(signerPubKey, cert.getPublicKey().getEncoded())) {
+                    throw new SecurityException("Ключ подписанта APK не совпадает с cert[0]");
+                }
+                signerCount++;
+                sp = signerEnd;
             }
+            if (signerCount == 0) throw new SecurityException("Нет подписантов в блоке подписи APK");
         }
-        throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
+        if (v2Blocks != 1 || v3Blocks > 1) {
+            throw new SecurityException("Недопустимая структура блоков подписи APK");
+        }
     }
 
     private void streamInstallApk(AdbClient adb, String label, String url, String remotePath,
@@ -727,7 +775,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.1.0");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.2.0");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -737,7 +785,8 @@ public final class MainActivity extends Activity {
                     String tag = loc.substring(idx + "/releases/tag/".length()).trim();
                     int q = tag.indexOf('?');
                     if (q >= 0) tag = tag.substring(0, q);
-                    if (!tag.isEmpty() && tag.matches("[A-Za-z0-9._-]+")) {
+                    if (!tag.isEmpty() && tag.matches("[A-Za-z0-9._-]+")
+                            && !".".equals(tag) && !"..".equals(tag) && !tag.contains("..")) {
                         String dl = "https://github.com/" + GITHUB_REPO + "/releases/download/" + tag + "/MirWalletHW3.apk";
                         return new String[] { dl, tag };
                     }
@@ -779,13 +828,19 @@ public final class MainActivity extends Activity {
 
     private static boolean isAllowedRemoteUrl(String raw) {
         try {
+            if (raw == null) return false;
+            String low = raw.toLowerCase(Locale.US);
+            if (low.contains("..") || low.contains("\\") || low.contains("%2e") || low.contains("%2f") || low.contains("%5c")) {
+                return false;
+            }
             URL u = new URL(raw);
             if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
             if (u.getUserInfo() != null) return false;
             int port = u.getPort();
             if (port != -1 && port != 443) return false;
             String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.US) : "";
-            String path = u.getPath() != null ? u.getPath() : "";
+            String path = u.toURI().normalize().getPath();
+            if (path == null) path = "";
             if (host.equals("github.com")) return path.startsWith("/" + GITHUB_REPO + "/releases/");
             if (host.equals("api.github.com")) return path.startsWith("/repos/" + GITHUB_REPO + "/");
             return host.equals("objects.githubusercontent.com")
@@ -805,7 +860,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.1.0");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.2.0");
             int code = c.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 String loc = c.getHeaderField("Location");

@@ -17,6 +17,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,6 +33,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.Inflater;
@@ -230,7 +234,7 @@ public final class UpdateHelper {
                         "self",
                         appCtx.getPackageName(),
                         PIN_WALLET_CERT_SHA256,
-                        localCode > 0 ? localCode : 1L,
+                        localCode > 0 ? (localCode + 1L) : 1L,
                         true);
             } catch (Throwable t) {
                 String msg = t.getMessage();
@@ -259,7 +263,7 @@ public final class UpdateHelper {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirWalletHW3/2.1.1 (Android 10)");
+            c.setRequestProperty("User-Agent", "MirWalletHW3/2.2.0 (Android 10)");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -269,7 +273,8 @@ public final class UpdateHelper {
                     String tag = loc.substring(idx + "/releases/tag/".length()).trim();
                     int q = tag.indexOf('?');
                     if (q >= 0) tag = tag.substring(0, q);
-                    if (!tag.isEmpty() && tag.matches("[A-Za-z0-9._-]+")) {
+                    if (!tag.isEmpty() && tag.matches("[A-Za-z0-9._-]+")
+                            && !".".equals(tag) && !"..".equals(tag) && !tag.contains("..")) {
                         String ver = (tag.startsWith("v") || tag.startsWith("V")) ? tag.substring(1) : tag;
                         String dl = "https://github.com/" + GITHUB_REPO + "/releases/download/" + tag + "/" + SELF_APK_ASSET;
                         return new String[]{ver, dl};
@@ -316,23 +321,35 @@ public final class UpdateHelper {
             long minVersionCode,
             boolean isSelf) throws Exception {
 
+        boolean isWear = MirPayHelper.isWearOs(ctx);
         boolean useLocalAdb = LocalAdbClient.isLocalAdbAvailable();
-        boolean hasSysUi = hasSystemInstallUi(ctx);
-        if (!useLocalAdb && !hasSysUi) {
-            postDone(kind, "Включите «Отладку по Wi-Fi» в «Для разработчиков» и нажмите снова");
-            return;
-        }
-        if (!useLocalAdb && hasSysUi && Build.VERSION.SDK_INT >= 26
-                && !ctx.getPackageManager().canRequestPackageInstalls()) {
-            try {
+        if (!isWear) {
+            // HarmonyOS (Huawei Watch 3/4) blocks interactive PackageInstaller UI ("Установка из внешних источников запрещена")
+            if (!useLocalAdb) {
+                postDone(kind, "Включите «Отладку по Wi-Fi» в «Для разработчиков» и нажмите снова");
+                return;
+            }
+        } else if (!useLocalAdb) {
+            boolean hasSysUi = hasSystemInstallUi(ctx);
+            if (!hasSysUi) {
+                postDone(kind, "На этой версии Wear OS обновите приложение через WearPlay или установщик");
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
                 Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + ctx.getPackageName()));
                 perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(perm);
-            } catch (Throwable ignored) {
+                if (ctx.getPackageManager().resolveActivity(perm, 0) != null) {
+                    try {
+                        ctx.startActivity(perm);
+                    } catch (Throwable ignored) {
+                    }
+                    postDone(kind, "Разрешите установку из неизвестных источников для M-Кошелька и нажмите снова");
+                } else {
+                    postDone(kind, "На Wear OS 4/5 обновите приложение через WearPlay или ADB");
+                }
+                return;
             }
-            postDone(kind, "Разрешите установку из неизвестных источников для M-Кошелька и нажмите снова");
-            return;
         }
 
         File localApk = new File(ctx.getCacheDir(), isSelf ? "mwallet_upd.apk" : "mirpay_upd.apk");
@@ -344,9 +361,9 @@ public final class UpdateHelper {
             postProgress(kind, "Проверка подписи " + label + "...");
             verifyApkPackageAndCert(ctx, localApk, expectedPkg, expectedCertSha256, minVersionCode);
 
-            // 3. Install via local ADB or system PackageInstaller
+            // 3. Install via local ADB or system PackageInstaller (Wear OS only)
             if (useLocalAdb) {
-                installFileViaLocalAdb(ctx, localApk, label, kind, isSelf);
+                installFileViaLocalAdb(ctx, localApk, label, kind, isSelf, !isWear);
             } else {
                 installFileViaPackageInstaller(ctx, localApk, label, kind);
             }
@@ -478,6 +495,9 @@ public final class UpdateHelper {
 
         ByteBuffer bb = ByteBuffer.wrap(block).order(ByteOrder.LITTLE_ENDIAN);
         MessageDigest md = MessageDigest.getInstance("SHA-256");
+        CertificateFactory cf = CertificateFactory.getInstance("X.509");
+        int v2Blocks = 0;
+        int v3Blocks = 0;
         int pos = 8;
         int end = block.length - 24;
         while (pos + 12 <= end) {
@@ -489,42 +509,73 @@ public final class UpdateHelper {
             int valOff = pos + 4;
             int valEnd = pos + pairLen;
             pos = valEnd;
+            if (id == 0x1b93ad61) {
+                throw new SecurityException("Неподдерживаемая схема подписи v3.1");
+            }
             if (id != 0x7109871a && id != 0xf05368c0) continue;
+            if (id == 0x7109871a) v2Blocks++;
+            if (id == 0xf05368c0) v3Blocks++;
 
-            if (valOff + 4 > valEnd) continue;
+            if (valOff + 4 > valEnd) throw new SecurityException("Повреждён блок подписи APK");
             int signersLen = bb.getInt(valOff);
             int sp = valOff + 4;
-            int sEnd = Math.min(valEnd, sp + signersLen);
-            while (sp + 4 <= sEnd) {
+            int sEnd = sp + signersLen;
+            if (signersLen <= 0 || sEnd > valEnd) throw new SecurityException("Пустой блок подписантов APK");
+            int signerCount = 0;
+            while (sp < sEnd) {
+                if (sp + 4 > sEnd) throw new SecurityException("Повреждён signer в APK");
                 int signerLen = bb.getInt(sp);
                 sp += 4;
-                if (signerLen < 4 || sp + signerLen > sEnd) break;
+                if (signerLen < 12 || sp + signerLen > sEnd) throw new SecurityException("Некорректный signer в APK");
                 int signerEnd = sp + signerLen;
+
+                // 1) signed_data
                 int sdLen = bb.getInt(sp);
                 int sdp = sp + 4;
-                sp = signerEnd;
-                if (sdLen < 8 || sdp + sdLen > signerEnd) continue;
                 int sdEnd = sdp + sdLen;
+                if (sdLen < 12 || sdEnd > signerEnd) throw new SecurityException("Некорректный signed_data в APK");
+
+                // 2) v3 has uint32 minSDK + uint32 maxSDK before signatures; then signatures -> public_key
+                int sigPos = (id == 0xf05368c0) ? (sdEnd + 8) : sdEnd;
+                if (sigPos + 4 > signerEnd) throw new SecurityException("Отсутствует блок signatures в APK");
+                int sigsLen = bb.getInt(sigPos);
+                int pkPos = sigPos + 4 + sigsLen;
+                if (sigsLen < 0 || pkPos + 4 > signerEnd) throw new SecurityException("Отсутствует public_key в APK");
+                int pkLen = bb.getInt(pkPos);
+                pkPos += 4;
+                if (pkLen <= 0 || pkPos + pkLen > signerEnd) throw new SecurityException("Некорректный public_key в APK");
+                byte[] signerPubKey = new byte[pkLen];
+                System.arraycopy(block, pkPos, signerPubKey, 0, pkLen);
+
+                // Extract ONLY cert[0] (Android binds package identity exclusively to certificates[0])
                 int digestsLen = bb.getInt(sdp);
                 int cp = sdp + 4 + digestsLen;
-                if (digestsLen < 0 || cp + 4 > sdEnd) continue;
+                if (digestsLen < 0 || cp + 4 > sdEnd) throw new SecurityException("Некорректный блок digests в APK");
                 int certsLen = bb.getInt(cp);
                 cp += 4;
-                int cEnd = Math.min(sdEnd, cp + certsLen);
-                while (cp + 4 <= cEnd) {
-                    int certLen = bb.getInt(cp);
-                    cp += 4;
-                    if (certLen <= 0 || cp + certLen > cEnd) break;
-                    md.reset();
-                    md.update(block, cp, certLen);
-                    if (expectedCertSha256.equalsIgnoreCase(toHex(md.digest()))) {
-                        return;
-                    }
-                    cp += certLen;
+                int cEnd = cp + certsLen;
+                if (certsLen <= 4 || cEnd > sdEnd) throw new SecurityException("Отсутствуют сертификаты в APK");
+                int cert0Len = bb.getInt(cp);
+                cp += 4;
+                if (cert0Len <= 0 || cp + cert0Len > cEnd) throw new SecurityException("Некорректный cert[0] в APK");
+
+                md.reset();
+                md.update(block, cp, cert0Len);
+                if (!expectedCertSha256.equalsIgnoreCase(toHex(md.digest()))) {
+                    throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
                 }
+                Certificate cert = cf.generateCertificate(new ByteArrayInputStream(block, cp, cert0Len));
+                if (!Arrays.equals(signerPubKey, cert.getPublicKey().getEncoded())) {
+                    throw new SecurityException("Ключ подписанта APK не совпадает с cert[0]");
+                }
+                signerCount++;
+                sp = signerEnd;
             }
+            if (signerCount == 0) throw new SecurityException("Нет подписантов в блоке подписи APK");
         }
-        throw new SecurityException("Сертификат подписи APK не совпадает с доверенным");
+        if (v2Blocks != 1 || v3Blocks > 1) {
+            throw new SecurityException("Недопустимая структура блоков подписи APK (v2=" + v2Blocks + ", v3=" + v3Blocks + ")");
+        }
     }
 
     private static void installFileViaPackageInstaller(Context ctx, File apkFile, String label, String kind) throws Exception {
@@ -536,35 +587,44 @@ public final class UpdateHelper {
 
         int sessionId = installer.createSession(params);
         PackageInstaller.Session session = installer.openSession(sessionId);
-        try (InputStream in = new FileInputStream(apkFile);
-             OutputStream out = session.openWrite("update.apk", 0, total > 0 ? total : -1)) {
-            byte[] buf = new byte[32768];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
+        boolean committed = false;
+        try {
+            try (InputStream in = new FileInputStream(apkFile);
+                 OutputStream out = session.openWrite("update.apk", 0, total > 0 ? total : -1)) {
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+                session.fsync(out);
             }
-            session.fsync(out);
-        } catch (Throwable t) {
+
+            Intent receiverIntent = new Intent(ctx, InstallResultReceiver.class);
+            receiverIntent.setAction(InstallResultReceiver.ACTION_INSTALL_RESULT);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 31) {
+                flags |= 0x02000000; // PendingIntent.FLAG_MUTABLE
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, sessionId, receiverIntent, flags);
+            session.commit(pi.getIntentSender());
+            committed = true;
+        } finally {
+            if (!committed) {
+                try {
+                    session.abandon();
+                } catch (Throwable ignored) {
+                }
+            }
             try {
-                session.abandon();
+                session.close();
             } catch (Throwable ignored) {
             }
-            throw t;
         }
-
-        Intent receiverIntent = new Intent(ctx, InstallResultReceiver.class);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 31) {
-            flags |= 0x02000000; // PendingIntent.FLAG_MUTABLE
-        }
-        PendingIntent pi = PendingIntent.getBroadcast(ctx, sessionId, receiverIntent, flags);
-        session.commit(pi.getIntentSender());
-        session.close();
 
         postDone(kind, "Подтвердите установку " + label);
     }
 
-    private static void installFileViaLocalAdb(Context ctx, File apkFile, String label, String kind, boolean isSelf) throws Exception {
+    private static void installFileViaLocalAdb(Context ctx, File apkFile, String label, String kind, boolean isSelf, boolean huaweiWorkaround) throws Exception {
         postProgress(kind, "Подключение к ADB часов...");
         String remotePath = isSelf ? "/data/local/tmp/mwallet_upd.apk" : "/data/local/tmp/mirpay_upd.apk";
         try (LocalAdbClient adb = LocalAdbClient.connectLocal(ctx, text -> postProgress(kind, text))) {
@@ -584,18 +644,25 @@ public final class UpdateHelper {
 
             postProgress(kind, "Установка " + label + "...");
             if (isSelf) {
-                // Atomic shell script with trap so packageinstaller is ALWAYS restored and tmp APK removed
-                String cmd = "trap '' HUP PIPE TERM; "
-                        + "trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT; "
-                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
-                        + "case \"$OUT\" in *Success*) ;; *) "
-                        + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
-                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
-                        + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
-                        + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
-                        + "case \"$OUT\" in *Success*) "
-                        + "(sleep 1; am start -n ru.hw3.mirpaywallet/.MainActivity) </dev/null >/dev/null 2>&1 & "
-                        + "echo Success;; *) echo \"$OUT\";; esac";
+                String cmd = huaweiWorkaround
+                        ? ("trap '' HUP PIPE TERM; "
+                            + "trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT; "
+                            + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                            + "case \"$OUT\" in *Success*) ;; *) "
+                            + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
+                            + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                            + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
+                            + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
+                            + "case \"$OUT\" in *Success*) "
+                            + "(sleep 1; am start -n ru.hw3.mirpaywallet/.MainActivity) </dev/null >/dev/null 2>&1 & "
+                            + "echo Success;; *) echo \"$OUT\";; esac")
+                        : ("trap '' HUP PIPE TERM; "
+                            + "trap 'rm -f " + remotePath + " >/dev/null 2>&1' EXIT; "
+                            + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                            + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
+                            + "case \"$OUT\" in *Success*) "
+                            + "(sleep 1; am start -n ru.hw3.mirpaywallet/.MainActivity) </dev/null >/dev/null 2>&1 & "
+                            + "echo Success;; *) echo \"$OUT\";; esac");
                 String out;
                 try {
                     out = adb.shell(cmd);
@@ -614,15 +681,17 @@ public final class UpdateHelper {
                 }
                 postDone(kind, "Обновление установлено! Перезапуск...");
             } else {
-                // Atomic shell command: guarantees packageinstaller is re-enabled even on Wi-Fi drop
-                String cmd = "trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; "
-                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
-                        + "case \"$OUT\" in *Success*) ;; *) "
-                        + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
-                        + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
-                        + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
-                        + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
-                        + "echo \"$OUT\"";
+                String cmd = huaweiWorkaround
+                        ? ("trap 'pm enable com.android.packageinstaller >/dev/null 2>&1; rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; "
+                            + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                            + "case \"$OUT\" in *Success*) ;; *) "
+                            + "pm disable-user --user 0 com.android.packageinstaller >/dev/null 2>&1; "
+                            + "OUT=$(pm install -r '" + remotePath + "' 2>&1); "
+                            + "pm enable com.android.packageinstaller >/dev/null 2>&1;; esac; "
+                            + "rm -f '" + remotePath + "' >/dev/null 2>&1; "
+                            + "echo \"$OUT\"")
+                        : ("trap 'rm -f " + remotePath + " >/dev/null 2>&1' EXIT HUP PIPE TERM; "
+                            + "pm install -r '" + remotePath + "' 2>&1");
                 String out = adb.shell(cmd);
                 if (out == null || !out.contains("Success")) {
                     throw new IllegalStateException((out == null || out.isEmpty()) ? "Ошибка установки" : out);
@@ -857,13 +926,19 @@ public final class UpdateHelper {
 
     private static boolean isAllowedDownloadUrl(String urlStr) {
         try {
+            if (urlStr == null) return false;
+            String low = urlStr.toLowerCase(Locale.US);
+            if (low.contains("..") || low.contains("\\") || low.contains("%2e") || low.contains("%2f") || low.contains("%5c")) {
+                return false;
+            }
             URL u = new URL(urlStr);
             if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
             if (u.getUserInfo() != null) return false;
             int port = u.getPort();
             if (port != -1 && port != 443) return false;
             String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.US) : "";
-            String path = u.getPath() != null ? u.getPath() : "";
+            String path = u.toURI().normalize().getPath();
+            if (path == null) path = "";
             if (host.equals("github.com")) {
                 return path.startsWith("/" + GITHUB_REPO + "/releases/");
             }
@@ -889,7 +964,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.1.1 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/2.2.0 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }
