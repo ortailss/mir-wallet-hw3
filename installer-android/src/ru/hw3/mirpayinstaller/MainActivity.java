@@ -497,23 +497,38 @@ public final class MainActivity extends Activity {
                         streamInstallApk(adb, "M-Кошелёк " + info[1], info[0], "/data/local/tmp/mirwallet.apk",
                                 "ru.hw3.mirpaywallet", PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", true);
                     }
-                    if (doMir) {
-                        streamInstallApk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE_URL, "/data/local/tmp/mirpay.apk",
-                                "ru.nspk.mirpay", PIN_MIRPAY_CERT_SHA256, null, true);
-                    }
                     if (doPerms) {
-                        appendLog("Выдача прав DPI, NFC, обновлений и отключение камеры Mir Pay...");
-                        String[] cmds = {
+                        appendLog("Выдача прав M-Кошельку (DPI, системные службы, обновления)...");
+                        String[] walletCmds = {
                             "pm enable com.android.packageinstaller",
                             "pm enable com.huawei.hwid",
                             "pm grant ru.hw3.mirpaywallet android.permission.WRITE_SECURE_SETTINGS",
                             "settings put global hidden_api_policy 1",
-                            "appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow",
+                            "appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow"
+                        };
+                        for (String c : walletCmds) {
+                            String r = adb.shell(c);
+                            if (r.contains("Exception")) appendLog("Предупреждение: " + r);
+                        }
+                        appendLog("✓ Права для M-Кошелька применены!");
+                    }
+                    if (doMir) {
+                        try {
+                            streamInstallApk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE_URL, "/data/local/tmp/mirpay.apk",
+                                    "ru.nspk.mirpay", PIN_MIRPAY_CERT_SHA256, null, true);
+                        } catch (Throwable mt) {
+                            appendLog("ℹ M-Кошелёк уже установлен и настроен — Mir Pay можно доустановить прямо с часов или повторить установку.");
+                            throw mt;
+                        }
+                    }
+                    if (doPerms) {
+                        appendLog("Настройка Mir Pay (NFC, фон и отключение камеры)...");
+                        String[] mirCmds = {
                             "dumpsys deviceidle whitelist +ru.nspk.mirpay",
                             "pm revoke ru.nspk.mirpay android.permission.CAMERA",
                             "appops set ru.nspk.mirpay CAMERA deny"
                         };
-                        for (String c : cmds) {
+                        for (String c : mirCmds) {
                             String r = adb.shell(c);
                             if (r.contains("Exception")) appendLog("Предупреждение: " + r);
                         }
@@ -775,7 +790,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.2.2");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.2.3");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -862,7 +877,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.2.2");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.2.3");
             int code = c.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 String loc = c.getHeaderField("Location");

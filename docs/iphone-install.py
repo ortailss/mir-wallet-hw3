@@ -294,7 +294,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.2"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.3"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -653,7 +653,7 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.2"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.3"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:
@@ -908,15 +908,26 @@ def main():
             url, ver = latest_wallet_apk()
             install_apk(adb, f"M-Кошелёк {ver}", url, "/data/local/tmp/mirwallet.apk",
                         "ru.hw3.mirpaywallet", PIN_WALLET_CERT_SHA256, "ru.hw3.mirpaywallet", True)
-            install_apk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE, "/data/local/tmp/mirpay.apk",
-                        "ru.nspk.mirpay", PIN_MIRPAY_CERT_SHA256, "", True)
-            print("Настройка прав, DPI, NFC и отключение камеры Mir Pay...")
+            print("Выдача прав M-Кошельку (DPI, системные службы, обновления)...")
             for c in [
                 "pm enable com.android.packageinstaller",
                 "pm enable com.huawei.hwid",
                 "pm grant ru.hw3.mirpaywallet android.permission.WRITE_SECURE_SETTINGS",
                 "settings put global hidden_api_policy 1",
                 "appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow",
+            ]:
+                adb.shell(c)
+            print("✓ Права для M-Кошелька применены!")
+
+            try:
+                install_apk(adb, "Mir Pay (НСПК)", MIRPAY_PHONE, "/data/local/tmp/mirpay.apk",
+                            "ru.nspk.mirpay", PIN_MIRPAY_CERT_SHA256, "", True)
+            except Exception:
+                print("ℹ M-Кошелёк уже установлен и настроен — Mir Pay можно доустановить прямо с часов или повторить установку.")
+                raise
+
+            print("Настройка Mir Pay (NFC, фон и отключение камеры)...")
+            for c in [
                 "dumpsys deviceidle whitelist +ru.nspk.mirpay",
                 "pm revoke ru.nspk.mirpay android.permission.CAMERA",
                 "appops set ru.nspk.mirpay CAMERA deny",

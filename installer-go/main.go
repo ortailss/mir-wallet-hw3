@@ -677,6 +677,48 @@ func streamInstallAPK(adb *ADBClient, label, apkURL, remotePath, expectedPkg, ex
 	return nil
 }
 
+func applyHuaweiWalletTweaks(adb *ADBClient) {
+	state.logf("Выдача прав M-Кошельку (DPI, системные службы, обновления)...")
+	cmds := []string{
+		"pm enable com.android.packageinstaller",
+		"pm enable com.huawei.hwid",
+		"pm grant ru.hw3.mirpaywallet android.permission.WRITE_SECURE_SETTINGS",
+		"settings put global hidden_api_policy 1",
+		"appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow",
+	}
+	for _, c := range cmds {
+		if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") {
+			state.logf("Предупреждение (%s): %s %v", c, out, err)
+		}
+	}
+	state.logf("✓ Права для M-Кошелька применены!")
+}
+
+func applyHuaweiMirPayTweaks(adb *ADBClient) {
+	state.logf("Настройка Mir Pay (NFC, фон и отключение камеры)...")
+	cmds := []string{
+		"dumpsys deviceidle whitelist +ru.nspk.mirpay",
+		"pm revoke ru.nspk.mirpay android.permission.CAMERA",
+		"appops set ru.nspk.mirpay CAMERA deny",
+	}
+	for _, c := range cmds {
+		if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") {
+			state.logf("Предупреждение (%s): %s %v", c, out, err)
+		}
+	}
+
+	// Parse dumpsys nfc on host side with strict regex (no shell pipes / injection)
+	nfcDump, _ := adb.Shell("dumpsys nfc")
+	hce := hcePattern.FindString(nfcDump)
+	if hce != "" {
+		_, _ = adb.Shell("settings put secure nfc_payment_default_component '" + hce + "'")
+		_, _ = adb.Shell("settings put secure nfc_payment_foreground 0")
+		state.logf("✓ Основной NFC-сервис назначен: %s", hce)
+	} else {
+		state.logf("ℹ Назначьте Mir Pay основным NFC в настройках «M-Кошелёк» на часах.")
+	}
+}
+
 func runHuawei(adb *ADBClient, req installReq) {
 	if req.InstallWallet {
 		walletURL, ver, err := fetchLatestWalletAPK()
@@ -689,42 +731,19 @@ func runHuawei(adb *ADBClient, req installReq) {
 			return
 		}
 	}
+	if req.ConfigurePerms {
+		applyHuaweiWalletTweaks(adb)
+	}
 
 	if req.InstallMirPay {
 		if err := streamInstallAPK(adb, "Mir Pay (НСПК)", mirPayPhoneURL, "/data/local/tmp/mirpay.apk", "ru.nspk.mirpay", pinMirPayCertSHA256, "", true); err != nil {
 			state.logf("ОШИБКА: %v", err)
+			state.logf("ℹ M-Кошелёк уже установлен и настроен — Mir Pay можно доустановить прямо из «M-Кошелёк → ⚙» на часах или повторить установку.")
 			return
 		}
 	}
-
 	if req.ConfigurePerms {
-		state.logf("Настройка системных прав, DPI, NFC и отключение камеры Mir Pay...")
-		cmds := []string{
-			"pm enable com.android.packageinstaller",
-			"pm enable com.huawei.hwid",
-			"pm grant ru.hw3.mirpaywallet android.permission.WRITE_SECURE_SETTINGS",
-			"settings put global hidden_api_policy 1",
-			"appops set ru.hw3.mirpaywallet REQUEST_INSTALL_PACKAGES allow",
-			"dumpsys deviceidle whitelist +ru.nspk.mirpay",
-			"pm revoke ru.nspk.mirpay android.permission.CAMERA",
-			"appops set ru.nspk.mirpay CAMERA deny",
-		}
-		for _, c := range cmds {
-			if out, err := adb.Shell(c); err != nil || strings.Contains(out, "Exception") {
-				state.logf("Предупреждение (%s): %s %v", c, out, err)
-			}
-		}
-
-		// Parse dumpsys nfc on host side with strict regex (no shell pipes / injection)
-		nfcDump, _ := adb.Shell("dumpsys nfc")
-		hce := hcePattern.FindString(nfcDump)
-		if hce != "" {
-			_, _ = adb.Shell("settings put secure nfc_payment_default_component '" + hce + "'")
-			_, _ = adb.Shell("settings put secure nfc_payment_foreground 0")
-			state.logf("✓ Основной NFC-сервис назначен: %s", hce)
-		} else {
-			state.logf("ℹ Назначьте Mir Pay основным NFC в настройках «M-Кошелёк» на часах.")
-		}
+		applyHuaweiMirPayTweaks(adb)
 	}
 
 	state.logf("===================================================")
@@ -824,7 +843,7 @@ func secureHTTPGet(rawURL string, timeout time.Duration) (*http.Response, error)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "MirWalletInstaller/2.2.2")
+	req.Header.Set("User-Agent", "MirWalletInstaller/2.2.3")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -845,7 +864,7 @@ func fetchLatestWalletAPK() (string, string, error) {
 		},
 	}
 	if req, err := http.NewRequest("GET", githubLatestPage, nil); err == nil {
-		req.Header.Set("User-Agent", "MirWalletInstaller/2.2.2")
+		req.Header.Set("User-Agent", "MirWalletInstaller/2.2.3")
 		if resp, err := noRedir.Do(req); err == nil {
 			loc := resp.Header.Get("Location")
 			resp.Body.Close()
