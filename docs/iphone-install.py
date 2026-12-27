@@ -294,7 +294,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.2.4"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller-iOS/2.3.0"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -700,7 +700,7 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.2.4"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.3.0"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:

@@ -2,7 +2,7 @@
   <img src="docs/icon.png" alt="M-Кошелёк" width="68" height="68" align="left" style="margin-right:16px"/>
 </p>
 
-# M-Кошелёк 2.2 — Mir Pay и скидочные карты на Huawei Watch и Wear OS
+# M-Кошелёк 2.3 — Mir Pay и скидочные карты на Huawei Watch и Wear OS
 
 [![Сайт и инструкция](https://img.shields.io/badge/Сайт_и_инструкция-ortailss.github.io-2ee58c?style=for-the-badge)](https://ortailss.github.io/mir-wallet-hw3/)
 [![Последний релиз](https://img.shields.io/github/v/release/ortailss/mir-wallet-hw3?label=Релиз&color=56a8ff&style=for-the-badge)](https://github.com/ortailss/mir-wallet-hw3/releases/latest)
@@ -45,11 +45,12 @@
 
 ## Единый установщик (Android · iPhone · Windows · macOS · Linux)
 
-Установщик один для всех часов — выбор между **Huawei Watch 3 / 4** и **Wear OS 2 / 3** находится прямо внутри, а кнопка **«🔍 Найти»** сама находит часы в Wi-Fi (или точке доступа телефона):
+Установщик один для всех часов — выбор между **Huawei Watch 3 / 4** и **Wear OS 2 / 3** находится прямо внутри, с автопоиском часов в Wi-Fi (или точке доступа телефона) и строгой проверкой цифровых подписей APK:
 
 - **Android (без ПК)** — лёгкий `MirPayWatchInstaller.apk` (~53 КБ) вместо Bugjaeger ([`installer-android/`](installer-android/)).
 - **iPhone (без ПК)** — одна команда через бесплатный `a-Shell` из App Store с проверкой SHA-256 ([`docs/iphone-install.py`](docs/iphone-install.py)).
-- **ПК / Mac / Linux** — один исполняемый файл без установки ADB, открывает локальный веб-интерфейс ([`installer-go/`](installer-go/)).
+- **Windows (PowerShell)** — одна команда без SmartScreen и без установки ADB: `irm https://ortailss.github.io/mir-wallet-hw3/install.ps1 | iex` ([`docs/install.ps1`](docs/install.ps1)).
+- **macOS / Linux (Терминал)** — одна команда без карантина Gatekeeper и без установки ADB: `curl -fsSL https://ortailss.github.io/mir-wallet-hw3/install.sh | sh` ([`docs/install.sh`](docs/install.sh)).
 
 ---
 
@@ -64,12 +65,11 @@
 ## Структура репозитория
 
 ```text
-src/                 # M-Кошелёк 2.2 для часов (Huawei Watch 3/4 + Wear OS, чистый Android SDK, ~101 КБ APK)
-res/                 # Иконки, темы и встроенный веб-редактор скидочных карт (res/raw/loyalty_editor.html)
+src/                 # M-Кошелёк 2.3 для часов (Huawei Watch 3/4 + Wear OS, чистый Android SDK, ~105 КБ APK)
+res/                 # Иконки, анимации, темы и встроенный веб-редактор скидочных карт (res/raw/loyalty_editor.html)
 build.sh             # Сборка и подпись MirWalletHW3.apk (aapt2 + javac + d8 + apksigner)
-installer-go/        # Кроссплатформенный 1-файловый установщик на Go с локальным веб-интерфейсом
 installer-android/   # Android-установщик MirPayWatchInstaller.apk со встроенным Wi-Fi ADB
-docs/                # Сайт GitHub Pages и скрипт установки для iPhone (a-Shell)
+docs/                # Сайт GitHub Pages и 1-строчные установщики (install.ps1, install.sh, iphone-install.py)
 ```
 
 ---
