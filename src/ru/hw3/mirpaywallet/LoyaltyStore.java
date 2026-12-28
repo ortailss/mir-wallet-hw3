@@ -175,6 +175,26 @@ public final class LoyaltyStore {
         }
     }
 
+    public boolean moveToTop(String id) throws Exception {
+        String cid = cleanId(id, 24);
+        if (cid.isEmpty()) return false;
+        synchronized (LOCK) {
+            List<Card> items = readListStrict();
+            int idx = -1;
+            for (int i = 0; i < items.size(); i++) {
+                if (items.get(i).id.equals(cid)) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx <= 0) return false;
+            Card c = items.remove(idx);
+            items.add(0, c);
+            save(items);
+            return true;
+        }
+    }
+
     public boolean reorder(List<String> orderedIds) throws Exception {
         if (orderedIds == null || orderedIds.isEmpty()) return false;
         synchronized (LOCK) {

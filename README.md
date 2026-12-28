@@ -2,7 +2,7 @@
   <img src="docs/icon.png" alt="M-Кошелёк" width="68" height="68" align="left" style="margin-right:16px"/>
 </p>
 
-# M-Кошелёк 2.3 — Mir Pay и скидочные карты на Huawei Watch и Wear OS
+# M-Кошелёк 3.0 — Mir Pay и скидочные карты на Huawei Watch и Wear OS
 
 [![Сайт и инструкция](https://img.shields.io/badge/Сайт_и_инструкция-ortailss.github.io-2ee58c?style=for-the-badge)](https://ortailss.github.io/mir-wallet-hw3/)
 [![Последний релиз](https://img.shields.io/github/v/release/ortailss/mir-wallet-hw3?label=Релиз&color=56a8ff&style=for-the-badge)](https://github.com/ortailss/mir-wallet-hw3/releases/latest)
@@ -15,9 +15,15 @@
 
 ---
 
-## Что нового в M-Кошелёк 2.3
+## Что нового в M-Кошелёк 3.0
 
-- 💻 **Прозрачная установка с ПК одной командой** — вместо тяжёлых бинарников на Windows, macOS и Linux используются открытые скрипты ([`docs/install.ps1`](docs/install.ps1) и [`docs/install.sh`](docs/install.sh)) с проверкой SHA-256, проверкой цифровых подписей APK v2/v3 и автопоиском часов — без SmartScreen и без карантина Gatekeeper.
+- 🎨 **Новый флагманский дизайн главного экрана («Веер кошелька»):**
+  - крупная банковская карта с фирменным бейджем банка в обрез круглого дисплея (включая обновлённую перламутровую карту **Яндекс Пэй** + 13 других дизайнов, Altyn Wallet всегда последний);
+  - **1–2 верхние скидочные карты выглядывают прямо над банковской** — прокручивайте все карты **свайпом по вееру или заводной головкой (коронкой) часов** с лёгким виброщелчком и открывайте штрихкод в **1 касание**;
+  - компактный стеклянный док снизу (`⚙` · `Карты` · `MIR`), плавная анимация выезда при запуске и тактильное вибро на переключателях в настройках;
+  - когда скидочных карт нет, экран автоматически переходит в просторный минималистичный вид «Поднесите часы к терминалу».
+- ⇅ **Сортировка скидочных карт прямо на часах** — в списке карт добавлена кнопка **`⇅ Порядок карт`** (и вход по долгому удержанию любой карты): крупные боковые кнопки **`▲` / `▼`** с сохранением позиции скролла, а **тап по самой карте** мгновенно поднимает её на 1-е место прямо в веер.
+- 💻 **Прозрачная установка с ПК одной командой** — открытые скрипты ([`docs/install.ps1`](docs/install.ps1) и [`docs/install.sh`](docs/install.sh)) с проверкой SHA-256, проверкой цифровых подписей APK v2/v3 и автопоиском часов — без SmartScreen и без карантина Gatekeeper.
 
 - ⌚ **Теперь работает и на Wear OS (2 / 3 / 4 / 5)** — приложение само определяет, что запущено на Wear OS:
   - кнопка `MIR` запускает официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) **без изменения DPI**;
@@ -38,9 +44,9 @@
 
 | Часы | Что ставится | Особенности |
 |---|---|---|
-| **Huawei Watch 3 / 3 Pro / 3 Pro New / 4 / 4 Pro / 4 Pro Space Edition** (HarmonyOS 2–4), китайские **Oppo Watch** и др. Android-часы с NFC | **M-Кошелёк 2.3** + официальный **Mir Pay** (`ru.nspk.mirpay`) | И оплата Mir Pay, и скидочные карты работают **полностью автономно — даже в связке с iPhone** (и с Android). |
-| **Wear OS 2 / 3** с отладкой по Wi-Fi (`IP:5555`): **TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Galaxy Watch 4 / 5** (на Wear OS 3.5), **Pixel Watch 1** (до Wear OS 4) | **M-Кошелёк 2.3** + официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) | Установщик ставит официальный Mir Pay для часов + **M-Кошелёк** (скидочные карты + 14 дизайнов + обновления без DPI) и применяет фикс батареи + право обновлений. |
-| **Wear OS 4 / 5** (Samsung Galaxy Watch 4–8 / Ultra / FE, Pixel Watch, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5) | **WearPlay** (RuStore) + **M-Кошелёк 2.3** (APK) | Mir Pay для часов ставится через [WearPlay](https://www.rustore.ru/catalog/search?query=WearPlay); туда же можно поставить `MirWalletHW3.apk` для скидочных карт и 14 дизайнов (DPI скрывается сам). |
+| **Huawei Watch 3 / 3 Pro / 3 Pro New / 4 / 4 Pro / 4 Pro Space Edition** (HarmonyOS 2–4), китайские **Oppo Watch** и др. Android-часы с NFC | **M-Кошелёк 3.0** + официальный **Mir Pay** (`ru.nspk.mirpay`) | И оплата Mir Pay, и скидочные карты работают **полностью автономно — даже в связке с iPhone** (и с Android). |
+| **Wear OS 2 / 3** с отладкой по Wi-Fi (`IP:5555`): **TicWatch Pro 3 / Pro 3 Ultra / E3, Fossil Gen 5 / Gen 6, Oppo Watch (Wear OS), Xiaomi Mi Watch (Wear OS), Suunto 7, Moto 360 (3rd Gen), Galaxy Watch 4 / 5** (на Wear OS 3.5), **Pixel Watch 1** (до Wear OS 4) | **M-Кошелёк 3.0** + официальный **Mir Pay для часов** (`ru.nspk.mirpay.wear`) | Установщик ставит официальный Mir Pay для часов + **M-Кошелёк** (веер скидочных карт + 14 дизайнов + обновления без DPI) и применяет фикс батареи + право обновлений. |
+| **Wear OS 4 / 5** (Samsung Galaxy Watch 4–8 / Ultra / FE, Pixel Watch, Xiaomi Watch 2 / 2 Pro, OnePlus Watch 2 / 3, TicWatch Pro 5) | **WearPlay** (RuStore) + **M-Кошелёк 3.0** (APK) | Mir Pay для часов ставится через [WearPlay](https://www.rustore.ru/catalog/search?query=WearPlay); туда же можно поставить `MirWalletHW3.apk` для веера скидочных карт и 14 дизайнов (DPI скрывается сам). |
 | **Другие часы** | — | На **Huawei Watch 5 / Ultimate 2** официальный Mir Pay уже есть в AppGallery. На **Apple Watch**, **Garmin**, **Amazfit**, **Huawei GT / Fit / Ultimate 1**, **Galaxy Watch 3 (Tizen)** APK не ставится (подробный интерактивный подбор — на сайте). |
 
 ---
@@ -67,7 +73,7 @@
 ## Структура репозитория
 
 ```text
-src/                 # M-Кошелёк 2.3 для часов (Huawei Watch 3/4 + Wear OS, чистый Android SDK, ~105 КБ APK)
+src/                 # M-Кошелёк 3.0 для часов (Huawei Watch 3/4 + Wear OS, чистый Android SDK, ~108 КБ APK)
 res/                 # Иконки, анимации, темы и встроенный веб-редактор скидочных карт (res/raw/loyalty_editor.html)
 build.sh             # Сборка и подпись MirWalletHW3.apk (aapt2 + javac + d8 + apksigner)
 installer-android/   # Android-установщик MirPayWatchInstaller.apk со встроенным Wi-Fi ADB

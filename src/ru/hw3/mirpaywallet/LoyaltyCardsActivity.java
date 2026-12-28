@@ -36,6 +36,7 @@ import java.util.List;
  * 3) Mode QR_SYNC: temporary Wi-Fi web server QR code for adding/editing cards from iPhone or Android browser
  */
 public final class LoyaltyCardsActivity extends Activity {
+    public static final String EXTRA_CARD_ID = "open_card_id";
     private static final int MODE_LIST = 0;
     private static final int MODE_CODE = 1;
     private static final int MODE_QR_SYNC = 2;
@@ -46,7 +47,10 @@ public final class LoyaltyCardsActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private int mode = MODE_LIST;
+    private boolean directCodeMode = false;
+    private boolean sortMode = false;
     private FrameLayout container;
+    private ScrollView listScroll;
     private TextView syncCountView;
     private Bitmap activeBitmap;
     private float downX, downY;
@@ -69,6 +73,16 @@ public final class LoyaltyCardsActivity extends Activity {
         container.setBackgroundColor(Color.BLACK);
         setContentView(container);
 
+        String openId = getIntent() != null ? getIntent().getStringExtra(EXTRA_CARD_ID) : null;
+        if (openId != null && !openId.isEmpty()) {
+            for (LoyaltyStore.Card c : store.list()) {
+                if (openId.equals(c.id)) {
+                    directCodeMode = true;
+                    showCardCodeScreen(c);
+                    return;
+                }
+            }
+        }
         showListScreen();
     }
 
@@ -141,7 +155,17 @@ public final class LoyaltyCardsActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (mode == MODE_CODE || mode == MODE_QR_SYNC) {
+        if (mode == MODE_LIST && sortMode) {
+            sortMode = false;
+            showListScreen(0);
+            return;
+        }
+        if (mode == MODE_CODE && !directCodeMode) {
+            stopWebServer();
+            showListScreen();
+            return;
+        }
+        if (mode == MODE_QR_SYNC) {
             stopWebServer();
             showListScreen();
             return;
@@ -171,6 +195,10 @@ public final class LoyaltyCardsActivity extends Activity {
     }
 
     private void showListScreen() {
+        showListScreen(0);
+    }
+
+    private void showListScreen(final int restoreScrollY) {
         mode = MODE_LIST;
         stopWebServer();
         recycleBitmap();
@@ -180,6 +208,7 @@ public final class LoyaltyCardsActivity extends Activity {
         container.setBackgroundColor(Color.BLACK);
 
         ScrollView scroll = new ScrollView(this);
+        listScroll = scroll;
         scroll.setBackgroundColor(Color.BLACK);
         scroll.setVerticalScrollBarEnabled(false);
 
@@ -187,19 +216,23 @@ public final class LoyaltyCardsActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         int screenMin = Math.min(getScreenW(), getScreenH());
-        int padH = Math.max(dp(20), (int) (screenMin * 0.10f));
+        int padH = Math.max(dp(16), (int) (screenMin * (sortMode ? 0.075f : 0.10f)));
         int padV = Math.max(dp(42), (int) (screenMin * 0.18f));
         root.setPadding(padH, padV, padH, padV);
 
+        List<LoyaltyStore.Card> cards = store.list();
+        if (cards.size() < 2) {
+            sortMode = false;
+        }
+
         TextView title = new TextView(this);
-        title.setText("Скидочные карты");
-        title.setTextColor(Color.WHITE);
+        title.setText(sortMode ? "Порядок карт" : "Скидочные карты");
+        title.setTextColor(sortMode ? 0xFF2EE58C : Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        List<LoyaltyStore.Card> cards = store.list();
         if (cards.isEmpty()) {
             TextView empty = new TextView(this);
             empty.setText("Пока нет скидочных карт.\nДобавьте их с телефона по QR-коду — и они будут работать без телефона и интернета.");
@@ -213,9 +246,11 @@ public final class LoyaltyCardsActivity extends Activity {
             root.addView(empty);
         } else {
             TextView hint = new TextView(this);
-            hint.setText("Нажмите на карту для сканера");
+            hint.setText(sortMode
+                    ? "\u25B2 / \u25BC сдвиг · тап по карте = в топ"
+                    : "Тап — штрихкод · удержание — порядок");
             hint.setTextColor(0xFF8A99AD);
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
             hint.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams hlp = matchWrap();
             hlp.topMargin = dp(3);
@@ -223,41 +258,168 @@ public final class LoyaltyCardsActivity extends Activity {
             hint.setLayoutParams(hlp);
             root.addView(hint);
 
-            for (LoyaltyStore.Card card : cards) {
-                TextView btn = makePill(
-                        card.name,
-                        card.bgColor,
-                        card.darkText ? 0xFF141518 : Color.WHITE,
-                        card.darkText ? 0x33000000 : 0x33FFFFFF,
-                        14,
-                        dp(13));
-                btn.setOnClickListener(v -> {
-                    vibrateShort(25);
-                    showCardCodeScreen(card);
-                });
-                root.addView(btn);
+            if (sortMode) {
+                for (int i = 0; i < cards.size(); i++) {
+                    final LoyaltyStore.Card card = cards.get(i);
+                    final boolean canUp = i > 0;
+                    final boolean canDown = i < cards.size() - 1;
+
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    LinearLayout.LayoutParams rlp = matchWrap();
+                    rlp.topMargin = dp(6);
+                    row.setLayoutParams(rlp);
+
+                    TextView upBtn = makeArrowBtn("\u25B2", canUp);
+                    upBtn.setOnClickListener(v -> {
+                        if (!canUp) return;
+                        vibrateShort(18);
+                        int curY = listScroll != null ? listScroll.getScrollY() : 0;
+                        try {
+                            if (store.move(card.id, -1)) {
+                                showListScreen(curY);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                    row.addView(upBtn);
+
+                    TextView pill = makePill(
+                            card.name,
+                            card.bgColor,
+                            card.darkText ? 0xFF141518 : Color.WHITE,
+                            card.darkText ? 0x33000000 : 0x44FFFFFF,
+                            13,
+                            dp(11));
+                    LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                    plp.leftMargin = dp(5);
+                    plp.rightMargin = dp(5);
+                    pill.setLayoutParams(plp);
+                    pill.setOnClickListener(v -> {
+                        if (!canUp) {
+                            vibrateShort(15);
+                            Toast.makeText(this, "Уже на 1-м месте", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        vibrateShort(25);
+                        try {
+                            if (store.moveToTop(card.id)) {
+                                Toast.makeText(this, "«" + card.name + "» в топе", Toast.LENGTH_SHORT).show();
+                                showListScreen(0);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                    row.addView(pill);
+
+                    TextView downBtn = makeArrowBtn("\u25BC", canDown);
+                    downBtn.setOnClickListener(v -> {
+                        if (!canDown) return;
+                        vibrateShort(18);
+                        int curY = listScroll != null ? listScroll.getScrollY() : 0;
+                        try {
+                            if (store.move(card.id, 1)) {
+                                showListScreen(curY);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                    row.addView(downBtn);
+
+                    root.addView(row);
+                }
+            } else {
+                for (LoyaltyStore.Card card : cards) {
+                    TextView btn = makePill(
+                            card.name,
+                            card.bgColor,
+                            card.darkText ? 0xFF141518 : Color.WHITE,
+                            card.darkText ? 0x33000000 : 0x33FFFFFF,
+                            14,
+                            dp(13));
+                    btn.setOnClickListener(v -> {
+                        vibrateShort(25);
+                        showCardCodeScreen(card);
+                    });
+                    btn.setOnLongClickListener(v -> {
+                        if (cards.size() < 2) return false;
+                        vibrateShort(25);
+                        sortMode = true;
+                        int curY = listScroll != null ? listScroll.getScrollY() : 0;
+                        showListScreen(curY);
+                        return true;
+                    });
+                    root.addView(btn);
+                }
             }
         }
 
-        TextView addBtn = makePill("+ Добавить / Изменить (QR)", 0xFF102B1F, 0xFF2EE58C, 0x662EE58C, 12, dp(11));
-        LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) addBtn.getLayoutParams();
-        alp.topMargin = dp(12);
-        addBtn.setOnClickListener(v -> {
-            vibrateShort(25);
-            showQrSyncScreen();
-        });
-        root.addView(addBtn);
+        if (sortMode) {
+            TextView doneBtn = makePill("\u2713 Готово", 0xFF2EE58C, 0xFF042012, 0x662EE58C, 13, dp(11));
+            LinearLayout.LayoutParams dlp = (LinearLayout.LayoutParams) doneBtn.getLayoutParams();
+            dlp.topMargin = dp(12);
+            doneBtn.setOnClickListener(v -> {
+                vibrateShort(20);
+                sortMode = false;
+                showListScreen(0);
+            });
+            root.addView(doneBtn);
+        } else {
+            if (cards.size() >= 2) {
+                TextView sortBtn = makePill("\u21C5 Порядок карт", 0xFF1A2230, 0xFFDCE6F2, 0x38FFFFFF, 12, dp(10));
+                LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) sortBtn.getLayoutParams();
+                slp.topMargin = dp(12);
+                sortBtn.setOnClickListener(v -> {
+                    vibrateShort(20);
+                    sortMode = true;
+                    showListScreen(0);
+                });
+                root.addView(sortBtn);
+            }
 
-        TextView backBtn = makePill("К оплате NFC", 0xFF1D222B, 0xFFDCE6F2, 0x26FFFFFF, 12, dp(10));
-        backBtn.setOnClickListener(v -> {
-            vibrateShort(20);
-            finish();
-        });
-        root.addView(backBtn);
+            TextView addBtn = makePill("+ Добавить / Изменить (QR)", 0xFF102B1F, 0xFF2EE58C, 0x662EE58C, 12, dp(11));
+            LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) addBtn.getLayoutParams();
+            alp.topMargin = (cards.size() >= 2) ? dp(6) : dp(12);
+            addBtn.setOnClickListener(v -> {
+                vibrateShort(25);
+                showQrSyncScreen();
+            });
+            root.addView(addBtn);
+
+            TextView backBtn = makePill("К оплате NFC", 0xFF1D222B, 0xFFDCE6F2, 0x26FFFFFF, 12, dp(10));
+            backBtn.setOnClickListener(v -> {
+                vibrateShort(20);
+                finish();
+            });
+            root.addView(backBtn);
+        }
 
         scroll.addView(root);
         container.addView(scroll, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (restoreScrollY > 0) {
+            scroll.post(() -> scroll.scrollTo(0, restoreScrollY));
+        }
+    }
+
+    private TextView makeArrowBtn(String symbol, boolean enabled) {
+        TextView btn = new TextView(this);
+        btn.setText(symbol);
+        btn.setTextColor(enabled ? 0xFFF0F5FA : 0x44FFFFFF);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.CENTER);
+        int sz = dp(34);
+        btn.setLayoutParams(new LinearLayout.LayoutParams(sz, sz));
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.OVAL);
+        gd.setColor(enabled ? 0xFF1E2633 : 0xFF11151C);
+        gd.setStroke(dp(1), enabled ? 0x44FFFFFF : 0x16FFFFFF);
+        btn.setBackground(gd);
+        btn.setEnabled(enabled);
+        return btn;
     }
 
     private void showCardCodeScreen(LoyaltyStore.Card card) {
@@ -336,12 +498,13 @@ public final class LoyaltyCardsActivity extends Activity {
         root.addView(num, nlp);
 
         TextView tapHint = new TextView(this);
-        tapHint.setText("тап — к оплате NFC");
-        tapHint.setTextColor(0xFF66707F);
-        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.033f);
+        tapHint.setText("Нажмите — к оплате NFC");
+        tapHint.setTextColor(0xFF3E4756);
+        tapHint.setTypeface(Typeface.DEFAULT_BOLD);
+        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.043f);
         tapHint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = matchWrap();
-        tlp.topMargin = (int) (size * 0.012f);
+        tlp.topMargin = (int) (size * 0.016f);
         root.addView(tapHint, tlp);
 
         final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();

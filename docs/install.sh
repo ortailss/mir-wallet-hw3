@@ -5,9 +5,9 @@
 set -eu
 
 REPO="ortailss/mir-wallet-hw3"
-RELEASE_TAG="v2.3.1"
+RELEASE_TAG="v3.0.0"
 PY_URL="https://github.com/$REPO/releases/download/$RELEASE_TAG/iphone-install.py"
-PY_SHA256="31a88019e541509f2ea848ea6548a8c92da6104371094dde9b82d586e5a8bf3f"
+PY_SHA256="ac237da4c6669b2bb09eedfcb0f00df18a441b5cf2043a1ff6804a2b4cc682fd"
 MIRPAY_PH="https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk"
 MIRPAY_WR="https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk"
 PT_DARWIN_URL="https://dl.google.com/android/repository/platform-tools_r37.0.4-darwin.zip"

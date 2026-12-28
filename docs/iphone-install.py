@@ -310,7 +310,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller/2.3.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller/3.0.0"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -902,7 +902,7 @@ def auto_discover_adb():
 
 
 def main():
-    print("=== M-Кошелёк Installer (v2.3.1) ===")
+    print("=== M-Кошелёк Installer (v3.0.0) ===")
     print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
     print("2) Wear OS 2 / 3 (M-Кошелёк + Mir Pay для часов, IP:5555)")
     while True:

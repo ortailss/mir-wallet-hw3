@@ -1,6 +1,7 @@
 package ru.hw3.mirpaywallet;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -8,6 +9,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -100,38 +103,44 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             rowLp.bottomMargin = dp(6);
             dpiRow.setLayoutParams(rowLp);
 
-            dpiRow.addView(makeSmallButton("160", v -> applyDpi(160)));
-            dpiRow.addView(makeSmallButton("200", v -> applyDpi(200)));
-            dpiRow.addView(makeSmallButton("Сброс", v -> resetDpi()));
+            dpiRow.addView(makeSmallButton("160", v -> { vibrateTick(false); applyDpi(160); }));
+            dpiRow.addView(makeSmallButton("200", v -> { vibrateTick(false); applyDpi(200); }));
+            dpiRow.addView(makeSmallButton("Сброс", v -> { vibrateTick(false); resetDpi(); }));
             root.addView(dpiRow);
 
             mirDpiBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+                vibrateTick(false);
                 prefs.cycleMirLaunchDpi();
                 refreshLabels();
             });
             root.addView(mirDpiBtn);
 
             autoResetBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+                vibrateTick(false);
                 prefs.setAutoResetDpi(!prefs.isAutoResetDpi());
                 refreshLabels();
             });
             root.addView(autoResetBtn);
         }
 
-        // 5. Card Theme (14 popular bank designs)
+        // 5. Card Theme (14 popular bank designs, Altyn always last)
         themeBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+            vibrateTick(false);
             prefs.cycleTheme();
             refreshLabels();
         });
         root.addView(themeBtn);
 
         // 5b. Loyalty / Discount cards (barcode & QR wallet)
-        loyaltyBtn = makePillButton("", 0xFF102B1F, 0xFF2EE58C, v ->
-                startActivity(new Intent(this, LoyaltyCardsActivity.class)));
+        loyaltyBtn = makePillButton("", 0xFF102B1F, 0xFF2EE58C, v -> {
+            vibrateTick(false);
+            startActivity(new Intent(this, LoyaltyCardsActivity.class));
+        });
         root.addView(loyaltyBtn);
 
         // 6. Timer
         timerBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+            vibrateTick(false);
             prefs.cycleTimerSeconds();
             refreshLabels();
         });
@@ -139,13 +148,16 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
 
         // 7. Vibration
         vibBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
-            prefs.setVibrateEnabled(!prefs.isVibrateEnabled());
+            boolean next = !prefs.isVibrateEnabled();
+            prefs.setVibrateEnabled(next);
+            if (next) vibrateTick(true);
             refreshLabels();
         });
         root.addView(vibBtn);
 
         // 8. Brightness
         brightBtn = makePillButton("", 0xFF1A1E24, Color.WHITE, v -> {
+            vibrateTick(false);
             prefs.setBoostBrightness(!prefs.isBoostBrightness());
             refreshLabels();
         });
@@ -325,7 +337,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             selfUpdateBtn.setText(prog);
         } else {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "2.3.1") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "3.0.0") + ")");
         }
     }
 
@@ -384,6 +396,17 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         btn.setLayoutParams(lp);
         btn.setOnClickListener(onClick);
         return btn;
+    }
+
+    private void vibrateTick(boolean force) {
+        if (!force && !prefs.isVibrateEnabled()) return;
+        try {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) {
+                v.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private int dp(int v) {

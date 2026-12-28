@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.widget.Toast;
 
@@ -19,6 +20,7 @@ public final class MainActivity extends Activity implements WalletView.Listener 
     private WalletView walletView;
     private CountDownTimer timer;
     private ValueAnimator pulseAnimator;
+    private ValueAnimator introAnimator;
     private MirPayHelper.Status currentStatus = MirPayHelper.Status.READY;
     private long totalMs;
 
@@ -40,6 +42,13 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         pulseAnimator.setInterpolator(new LinearInterpolator());
         pulseAnimator.addUpdateListener(anim -> walletView.setPulsePhase((Float) anim.getAnimatedValue()));
 
+        introAnimator = ValueAnimator.ofFloat(0f, 1f);
+        introAnimator.setDuration(220);
+        introAnimator.setInterpolator(new DecelerateInterpolator(2f));
+        introAnimator.addUpdateListener(anim -> walletView.setIntroProgress((Float) anim.getAnimatedValue()));
+        walletView.setIntroProgress(0f);
+        introAnimator.start();
+
         vibrateShort(35);
     }
 
@@ -54,7 +63,8 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         }
         applyBrightness();
         walletView.setTheme(prefs.getTheme());
-        walletView.setLoyaltyCardCount(new LoyaltyStore(this).count());
+        walletView.setLoyaltyCards(new LoyaltyStore(this).list());
+        walletView.requestFocus();
         refreshStatus();
         startCountdown();
         if (pulseAnimator != null && !pulseAnimator.isRunning()) {
@@ -76,6 +86,9 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         stopCountdown();
         if (pulseAnimator != null) {
             pulseAnimator.cancel();
+        }
+        if (introAnimator != null) {
+            introAnimator.cancel();
         }
         super.onDestroy();
     }
@@ -207,6 +220,26 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         stopCountdown();
         startActivity(new Intent(this, LoyaltyCardsActivity.class));
         overridePendingTransition(R.anim.slide_in_bottom, R.anim.stay_still);
+    }
+
+    @Override
+    public void onLoyaltyCardTap(LoyaltyStore.Card card) {
+        if (card == null) {
+            onSwipeUpLoyalty();
+            return;
+        }
+        vibrateShort(25);
+        stopCountdown();
+        Intent i = new Intent(this, LoyaltyCardsActivity.class);
+        i.putExtra(LoyaltyCardsActivity.EXTRA_CARD_ID, card.id);
+        startActivity(i);
+        overridePendingTransition(R.anim.slide_in_bottom, R.anim.stay_still);
+    }
+
+    @Override
+    public void onFanScrolled() {
+        vibrateShort(15);
+        startCountdown();
     }
 
     private void vibrateShort(long ms) {

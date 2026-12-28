@@ -811,7 +811,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.3.1");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/3.0.0");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -898,7 +898,7 @@ public final class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/2.3.1");
+            c.setRequestProperty("User-Agent", "MirPayWatchInstaller/3.0.0");
             int code = c.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 String loc = c.getHeaderField("Location");
