@@ -35,7 +35,7 @@
       "alternateName": ["Mir Кошелёк", "Mir Pay Watch Companion"],
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "HarmonyOS 2, HarmonyOS 3, HarmonyOS 4, Android 8+, Wear OS 2.2+",
-      "softwareVersion": "3.0.0",
+      "softwareVersion": "3.0.1",
       "url": "https://ortailss.github.io/mir-wallet-hw3/",
       "downloadUrl": "https://github.com/ortailss/mir-wallet-hw3/releases/latest",
       "isAccessibleForFree": true,
@@ -52,7 +52,7 @@
         { "@type": "HowToStep", "name": "Включите отладку по Wi-Fi", "text": "Нажмите 7 раз по Версии ПО в Настройки → Сведения, затем в меню Для разработчиков включите Отладку по HDC и Отладку по Wi-Fi." },
         { "@type": "HowToStep", "name": "Запустите единый установщик", "text": "Откройте Android-приложение MirPayWatchInstaller.apk или выполните 1 команду в PowerShell (Windows), Терминале (macOS/Linux) или a-Shell (iPhone) — установщик сам найдёт часы в Wi-Fi, поставит M-Кошелёк и Mir Pay и выдаст права." },
         { "@type": "HowToStep", "name": "Добавьте карту Мир и назначьте кнопку", "text": "Откройте M-Кошелёк → настройки → Mir Pay в 160 DPI, добавьте карту Мир, верните обычный DPI и назначьте M-Кошелёк на нижнюю кнопку часов." },
-        { "@type": "HowToStep", "name": "Добавьте скидочные карты по QR", "text": "Нажмите «▲ карты» или свайпните вверх на главном экране M-Кошелька, нажмите «+ Добавить / Изменить (QR)», отсканируйте код телефоном в той же Wi-Fi сети, выберите магазины из 30 пресетов и сохраните карты на часы." }
+        { "@type": "HowToStep", "name": "Добавьте скидочные карты по QR", "text": "Нажмите «+ Карты» или свайпните вверх на главном экране M-Кошелька, нажмите «+ Добавить / Изменить (QR)», отсканируйте код телефоном в той же Wi-Fi сети, выберите магазины из 30 пресетов и сохраните карты на часы." }
       ]
     },
     {
@@ -232,17 +232,18 @@
     display:grid;place-items:center;font-size:18px;font-weight:900;
   }
   .wf-dock{
-    position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:6;
-    display:flex;align-items:center;gap:6px;white-space:nowrap;
+    position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;
+    display:flex;align-items:center;gap:5px;white-space:nowrap;
   }
   .wf-pill{
     background:rgba(12,16,23,.84);border:1px solid rgba(255,255,255,.2);
-    color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;
-    padding:6px 11px;cursor:pointer;font-family:inherit;line-height:1;
+    color:#fff;font-size:10px;font-weight:800;border-radius:999px;
+    padding:5px 9px;cursor:pointer;font-family:inherit;line-height:1;
     transition:border-color .15s,background .15s;
   }
   .wf-pill:hover{border-color:var(--accent)}
-  .wf-pill.mir{color:var(--w-accent,#6ce5a3)}
+  .wf-pill.mir{color:var(--w-accent,#6ce5a3);cursor:default}
+  .wf-pill.mir:hover{border-color:rgba(255,255,255,.2)}
   .watch-screen.loyalty-list{background:#000;justify-content:flex-start;gap:5px;padding:20px 20px 14px}
   .w-ll-title{font-size:13px;font-weight:800;color:#fff;line-height:1.1;margin-top:2px}
   .w-ll-sub{font-size:8.5px;color:#8a99ad;margin-bottom:2px}
@@ -260,7 +261,7 @@
   .w-lbadge{background:#e30613;color:#fff;font-size:11px;font-weight:800;padding:3px 12px;border-radius:999px}
   .w-lbars{width:206px;height:78px;background:#fff;display:flex;align-items:center;justify-content:center}
   .w-lnum{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:800;color:#111;letter-spacing:.03em}
-  .w-lhint{font-size:9.5px;color:#66707f}
+  .w-lhint{font-size:10px;font-weight:700;color:#3e4756}
   .watch-screen.loyalty-qr{background:#000;justify-content:center;gap:7px;padding:20px 16px}
   .w-qr-title{font-size:11.5px;font-weight:800;color:#fff}
   .w-qr-box{width:112px;height:112px;background:#fff;border-radius:10px;padding:7px;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
@@ -406,7 +407,7 @@
   <!-- HERO -->
   <section class="hero">
     <div>
-      <div class="pill"><i></i> <span id="verPill">Новый релиз v3.0.0 · Huawei + Wear OS</span></div>
+      <div class="pill"><i></i> <span id="verPill">Новый релиз v3.0.1 · Huawei + Wear OS</span></div>
       <h1>Полноценный кошелёк на часах: <span class="nw">Mir&nbsp;Pay</span> + скидочные карты</h1>
       <p class="lead">
         Выходите в&nbsp;магазин или&nbsp;на&nbsp;пробежку без&nbsp;телефона: <strong>M-Кошелёк&nbsp;3.0</strong> объединяет оплату <span class="nw">Mir&nbsp;Pay</span> и&nbsp;живой веер ваших скидочных карт (Пятёрочка, Магнит, ВкусВилл, Лента и&nbsp;ещё 25+ сетей) в&nbsp;1&nbsp;касание на&nbsp;<span class="nw">Huawei&nbsp;Watch&nbsp;3 / 4</span> и&nbsp;<span class="nw">Wear&nbsp;OS</span> — с&nbsp;установкой за&nbsp;2&nbsp;минуты без&nbsp;Bugjaeger.
@@ -441,10 +442,10 @@
             <span class="wf-sec">44с</span>
           </div>
           <div class="wf-clip">
-            <button type="button" class="wf-peek p2" onclick="openLoyaltyCard(2)" title="Открыть штрихкод ВкусВилл в 1 тап">
+            <button type="button" class="wf-peek p2" onclick="openLoyaltyCard(1)" title="Открыть штрихкод ВкусВилл в 1 тап">
               <span>ВкусВилл</span><span class="cnt">›</span>
             </button>
-            <button type="button" class="wf-peek p1" onclick="openLoyaltyCard(1)" title="Открыть штрихкод Пятёрочки в 1 тап">
+            <button type="button" class="wf-peek p1" onclick="openLoyaltyCard(0)" title="Открыть штрихкод Пятёрочки в 1 тап">
               <span>Пятёрочка</span><span class="cnt">1/3 ›</span>
             </button>
             <div class="wf-main">
@@ -457,19 +458,19 @@
               </div>
             </div>
             <div class="wf-dock">
-              <button type="button" class="wf-pill" title="Настройки">⚙</button>
+              <button type="button" class="wf-pill" onclick="cycleCard()" title="Сменить дизайн карты">⚙</button>
               <button type="button" class="wf-pill" onclick="setWatchPreview('loyalty')" title="Все скидочные карты">Карты · 3</button>
-              <button type="button" class="wf-pill mir" title="Открыть Mir Pay">MIR</button>
+              <span class="wf-pill mir">MIR</span>
             </div>
           </div>
         </div>
 
         <div class="watch-screen loyalty-list hidden" id="watchLoyaltyList">
           <div class="w-ll-title">Скидочные карты</div>
-          <div class="w-ll-sub">Нажмите на карту для сканера</div>
-          <button type="button" class="w-lpill" style="background:#e60023" onclick="openLoyaltyCard(0)">Магнит</button>
-          <button type="button" class="w-lpill" style="background:#e30613" onclick="openLoyaltyCard(1)">Пятёрочка</button>
-          <button type="button" class="w-lpill" style="background:#1ca849" onclick="openLoyaltyCard(2)">ВкусВилл</button>
+          <div class="w-ll-sub">Тап — штрихкод · удержание — порядок</div>
+          <button type="button" class="w-lpill" style="background:#e30613" onclick="openLoyaltyCard(0)">Пятёрочка</button>
+          <button type="button" class="w-lpill" style="background:#1ca849" onclick="openLoyaltyCard(1)">ВкусВилл</button>
+          <button type="button" class="w-lpill" style="background:#c4001d" onclick="openLoyaltyCard(2)">Магнит</button>
           <button type="button" class="w-lpill add" onclick="setLoyaltyTab('qr')">+ Добавить / Изменить (QR)</button>
         </div>
 
@@ -493,8 +494,8 @@
               </g>
             </svg>
           </div>
-          <div class="w-lnum" id="wLNum">7005 1842 9304 5120</div>
-          <div class="w-lhint">Нажмите — к оплате NFC</div>
+          <div class="w-lnum" id="wLNum">7789 7771 3598 0949</div>
+          <div class="w-lhint">Тап — к оплате NFC</div>
         </div>
 
         <div class="watch-screen loyalty-qr hidden" id="watchLoyaltyQr">
@@ -599,7 +600,7 @@
           <div style="background:#e30613;color:#fff;font-size:9px;font-weight:800;padding:2px 9px;border-radius:99px">Пятёрочка</div>
           <div style="width:128px;height:44px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px,#000 4px 7px,#fff 7px 9px,#000 9px 10px,#fff 10px 13px)"></div>
           <div style="font-family:ui-monospace,monospace;font-size:9.5px;font-weight:800;color:#111">7789 7771 3598 0949</div>
-          <div style="font-size:8px;color:#66707f">тап — к оплате NFC</div>
+          <div style="font-size:8px;color:#3e4756;font-weight:700">Тап — к оплате NFC</div>
         </div>
         <h3>100% яркость + возврат в 1 тап</h3>
         <p>Векторный штрихкод с широкими полосами (Code 128 C) и крупные цифры снизу. Пикнули → тапнули по экрану → сразу <strong>NFC ГОТОВ</strong>!</p>
@@ -819,7 +820,7 @@
         </li>
         <li>Откройте <strong>a-Shell</strong>, вставьте эту команду и нажмите ввод (при первом запросе разрешите доступ к локальной сети):</li>
       </ol>
-      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('ac237da4c6669b2bb09eedfcb0f00df18a441b5cf2043a1ff6804a2b4cc682fd','https://github.com/ortailss/mir-wallet-hw3/releases/download/v3.0.0/iphone-install.py')"</pre>
+      <pre id="iosCmd">python3 -c "(lambda h,u:(d:=__import__('urllib.request').request.urlopen(u,timeout=30).read(524288),exec(d.decode(),{'__name__':'__main__'}) if __import__('hashlib').sha256(d).hexdigest()==h else print('SHA256 mismatch!')))('e6f50f8b5d0b78fb5a6340de7d046a766a14ca4e89ea8dd65feac52735159112','https://github.com/ortailss/mir-wallet-hw3/releases/download/v3.0.1/iphone-install.py')"</pre>
       <div class="btns">
         <button class="btn primary" id="copyBtn" onclick="copyPre('iosCmd',this)">Скопировать команду</button>
       </div>
@@ -835,7 +836,7 @@
         <div class="feat">
           <h3>🪟 Windows 10 / 11 (PowerShell)</h3>
           <p style="margin-bottom:8px">Нажмите <code>Win + X</code> → <strong>Терминал</strong> (на Windows 10 — <strong>Windows PowerShell</strong>, права администратора не нужны), вставьте команду и нажмите Enter:</p>
-          <pre id="winCmd" style="font-size:12px">[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072;$b=(New-Object Net.WebClient).DownloadData('https://github.com/ortailss/mir-wallet-hw3/releases/download/v3.0.0/install.ps1');if(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))-replace'-').ToLower()-eq'014c81e4665220f84a71fbd43ecb90538c83d8aab5893bffc4ddda0ce250b15f'){iex([Text.Encoding]::UTF8.GetString($b))}else{throw 'SHA256 mismatch'}</pre>
+          <pre id="winCmd" style="font-size:12px">[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072;$b=(New-Object Net.WebClient).DownloadData('https://github.com/ortailss/mir-wallet-hw3/releases/download/v3.0.1/install.ps1');if(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))-replace'-').ToLower()-eq'042072ea79119293e7428934293295843d1b2cfb3290208bbb208d9371e83fb2'){iex([Text.Encoding]::UTF8.GetString($b))}else{throw 'SHA256 mismatch'}</pre>
           <div class="btns" style="margin:10px 0 0">
             <button class="btn primary" type="button" onclick="copyPre('winCmd',this)">Скопировать для Windows</button>
           </div>
@@ -844,7 +845,7 @@
         <div class="feat">
           <h3>🍎 macOS / 🐧 Linux (Терминал)</h3>
           <p style="margin-bottom:8px">Откройте <strong>Терминал</strong> (на Mac: <code>Cmd + Пробел</code> → «Терминал»), вставьте команду и нажмите Enter:</p>
-          <pre id="unixCmd" style="font-size:12px">f=$(mktemp "${TMPDIR:-/tmp}/mw.XXXXXX") &amp;&amp; curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL https://github.com/ortailss/mir-wallet-hw3/releases/download/v3.0.0/install.sh -o "$f" &amp;&amp; { command -v shasum &gt;/dev/null &amp;&amp; shasum -a 256 "$f" || sha256sum "$f"; } | grep -qi "^31a6833b5ad3b18740d7b58e2ea5dc592ad082ebb2c1d5787bcb72f2db1158b5 " &amp;&amp; sh "$f"; rm -f "$f"</pre>
+          <pre id="unixCmd" style="font-size:12px">f=$(mktemp "${TMPDIR:-/tmp}/mw.XXXXXX") &amp;&amp; curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL https://github.com/ortailss/mir-wallet-hw3/releases/download/v3.0.1/install.sh -o "$f" &amp;&amp; { command -v shasum &gt;/dev/null &amp;&amp; shasum -a 256 "$f" || sha256sum "$f"; } | grep -qi "^480e457c0283b1b4726f4aaefea14b750aba2bf1f2c55e772dab7e34d3fe57af " &amp;&amp; sh "$f"; rm -f "$f"</pre>
           <div class="btns" style="margin:10px 0 0">
             <button class="btn primary" type="button" onclick="copyPre('unixCmd',this)">Скопировать для Mac / Linux</button>
           </div>
@@ -969,13 +970,13 @@
       <div class="step-card">
         <div class="step-num">1 · Откройте карты на часах</div>
         <div class="mini-watch">
-          <div class="mw-title">M-Кошелёк → ▲ карты</div>
+          <div class="mw-title">M-Кошелёк → + Карты</div>
           <div class="mw-row"><span>Тап или свайп вверх</span></div>
           <div class="mw-row hl" style="justify-content:center"><span>+ Добавить / Изменить (QR)</span></div>
           <div class="mw-row"><span>Домашний Wi-Fi</span><span class="mw-badge">✓</span></div>
         </div>
         <h3>Нажмите «+ Добавить / Изменить (QR)»</h3>
-        <p>Подключите часы к домашнему Wi-Fi (или точке доступа телефона), откройте <strong>M-Кошелёк</strong>, нажмите <code>▲ карты</code> внизу экрана (или свайпните вверх) и нажмите <strong>«+ Добавить / Изменить (QR)»</strong>.</p>
+        <p>Подключите часы к домашнему Wi-Fi (или точке доступа телефона), откройте <strong>M-Кошелёк</strong>, нажмите <code>+ Карты</code> внизу экрана (или свайпните вверх) и нажмите <strong>«+ Добавить / Изменить (QR)»</strong>.</p>
       </div>
 
       <!-- 2 -->
@@ -1019,7 +1020,7 @@
           <div style="font-size:8px;color:#0e7a44;font-weight:700">тап → сразу NFC ГОТОВ</div>
         </div>
         <h3>Один тап до оплаты</h3>
-        <p>На кассе нажмите нижнюю кнопку часов → свайпните вверх → выберите магазин и поднесите штрихкод к сканеру (экран сам включит 100% яркость). После пика <strong>тапните один раз по экрану</strong> — вы мгновенно вернётесь к <strong>NFC ГОТОВ</strong> и оплатите покупку часами!</p>
+        <p>На кассе нажмите нижнюю кнопку часов — две любимые карты сразу торчат в веере над банковской (остальные прокручиваются свайпом или <strong>коронкой часов</strong>). Тапните по корешку → поднесите штрихкод к сканеру → <strong>тапните один раз по экрану</strong>, чтобы мгновенно вернуться к <strong>NFC ГОТОВ</strong>! Порядок карт можно менять прямо на часах кнопкой <code>⇅ Порядок карт</code>.</p>
       </div>
     </div>
   </section>
@@ -1121,11 +1122,12 @@ const CARDS = [
 ];
 
 const LOYALTY_DEMO = [
-  {name:'Магнит', color:'#e60023', num:'7005 1842 9304 5120'},
   {name:'Пятёрочка', color:'#e30613', num:'7789 7771 3598 0949'},
-  {name:'ВкусВилл', color:'#1ca849', num:'VV 4829 1037'}
+  {name:'ВкусВилл', color:'#1ca849', num:'4829 1037 2914 0'},
+  {name:'Магнит', color:'#c4001d', num:'7005 1842 9304 5120'}
 ];
 let curLoyaltyTab = 'list';
+let curCardIdx = 6;
 
 function setWatchPreview(mode) {
   const isPay = mode === 'pay';
@@ -1168,6 +1170,7 @@ function openLoyaltyCard(idx) {
 }
 
 function setCard(idx, btn) {
+  curCardIdx = idx;
   const c = CARDS[idx];
   const m = document.getElementById('watchMock');
   m.style.setProperty('--w-bg', c.bg);
@@ -1180,8 +1183,12 @@ function setCard(idx, btn) {
   document.getElementById('wBank').textContent = c.title;
   document.getElementById('wSub').textContent = c.sub;
   document.getElementById('wBadge').textContent = c.badge;
-  document.querySelectorAll('#cardSwatches .sw').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  const sws = document.querySelectorAll('#cardSwatches .sw');
+  sws.forEach((b, i) => b.classList.toggle('active', btn ? b === btn : i === idx));
+}
+
+function cycleCard() {
+  setCard((curCardIdx + 1) % CARDS.length);
 }
 
 function setGuide(which) {

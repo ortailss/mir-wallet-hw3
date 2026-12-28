@@ -68,6 +68,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
 
         // 1. Open Mir Pay (Wear OS opens directly without DPI change; Huawei uses configured DPI)
         openMirBtn = makePillButton("Открыть Mir Pay", 0xFF15452F, 0xFF39E58F, v -> {
+            vibrateTick(false);
             if (isWearOs) {
                 MirPayHelper.launchMirPay(this);
             } else {
@@ -78,12 +79,15 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
 
         // 2. Open Mir Pay in 160 DPI (Huawei Watch 3/4 only)
         if (!isWearOs) {
-            root.addView(makePillButton("Mir Pay в 160 DPI (карты)", 0xFF1E2D3D, 0xFF7CC4FF, v ->
-                    launchMirPayWithDpi(160)));
+            root.addView(makePillButton("Mir Pay в 160 DPI (карты)", 0xFF1E2D3D, 0xFF7CC4FF, v -> {
+                vibrateTick(false);
+                launchMirPayWithDpi(160);
+            }));
         }
 
         // 3. Default NFC Payment
         root.addView(makePillButton("Сделать Mir Pay основным NFC", 0xFF2B2412, 0xFFFFCA58, v -> {
+            vibrateTick(false);
             if (MirPayHelper.requestSetDefaultPayment(this)) {
                 handler.postDelayed(this::refreshLabels, 200L);
             }
@@ -168,14 +172,15 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         updHeader.setText("Обновления");
         root.addView(updHeader);
 
-        mirUpdateBtn = makePillButton("", 0xFF18222C, 0xFF9AD0FF, v -> onMirPayUpdateClick());
+        mirUpdateBtn = makePillButton("", 0xFF18222C, 0xFF9AD0FF, v -> { vibrateTick(false); onMirPayUpdateClick(); });
         root.addView(mirUpdateBtn);
 
-        selfUpdateBtn = makePillButton("", 0xFF1E1A2B, 0xFFCDB4FF, v -> onSelfUpdateClick());
+        selfUpdateBtn = makePillButton("", 0xFF1E1A2B, 0xFFCDB4FF, v -> { vibrateTick(false); onSelfUpdateClick(); });
         root.addView(selfUpdateBtn);
 
         // 10. Back button
         root.addView(makePillButton("Назад к оплате", 0xFF22262E, 0xFFCCCCCC, v -> {
+            vibrateTick(false);
             if (UpdateHelper.isBusy()) {
                 Toast.makeText(this, "Дождитесь завершения загрузки...", Toast.LENGTH_SHORT).show();
                 return;
@@ -311,7 +316,16 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
         int idx = prefs.getThemeIndex() + 1;
         themeBtn.setText("Карта (" + idx + "/" + Prefs.THEMES.length + "): " + th.title);
         themeBtn.setTextColor(th.darkText ? 0xFF141518 : Color.WHITE);
-        styleButtonBg(themeBtn, th.colorEnd, th.accentColor);
+        if (th.colorMid != 0) {
+            GradientDrawable gd = new GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    new int[]{th.colorStart, th.colorMid, th.colorEnd});
+            gd.setCornerRadius(dp(20));
+            gd.setStroke(dp(1), th.accentColor);
+            themeBtn.setBackground(gd);
+        } else {
+            styleButtonBg(themeBtn, th.colorEnd, th.accentColor);
+        }
 
         int loyaltyCnt = new LoyaltyStore(this).count();
         loyaltyBtn.setText(loyaltyCnt > 0 ? ("Скидочные карты (" + loyaltyCnt + ")") : "Скидочные карты (+ QR)");
@@ -337,7 +351,7 @@ public final class SettingsActivity extends Activity implements UpdateHelper.Pro
             selfUpdateBtn.setText(prog);
         } else {
             String myVer = UpdateHelper.getInstalledVersion(this, getPackageName());
-            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "3.0.0") + ")");
+            selfUpdateBtn.setText("Обновить M-Кошелёк (v" + (myVer != null ? myVer : "3.0.1") + ")");
         }
     }
 

@@ -136,7 +136,7 @@ public final class LoyaltyCardsActivity extends Activity {
                 super.dispatchTouchEvent(cancel);
                 cancel.recycle();
                 vibrateShort(20);
-                exitSlideRight = (mode == MODE_LIST);
+                exitSlideRight = (mode == MODE_LIST && !sortMode) || (mode == MODE_CODE && directCodeMode);
                 onBackPressed();
                 return true;
             }
@@ -156,16 +156,19 @@ public final class LoyaltyCardsActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (mode == MODE_LIST && sortMode) {
+            exitSlideRight = false;
             sortMode = false;
             showListScreen(0);
             return;
         }
         if (mode == MODE_CODE && !directCodeMode) {
+            exitSlideRight = false;
             stopWebServer();
             showListScreen();
             return;
         }
         if (mode == MODE_QR_SYNC) {
+            exitSlideRight = false;
             stopWebServer();
             showListScreen();
             return;
@@ -200,6 +203,7 @@ public final class LoyaltyCardsActivity extends Activity {
 
     private void showListScreen(final int restoreScrollY) {
         mode = MODE_LIST;
+        directCodeMode = false;
         stopWebServer();
         recycleBitmap();
         setBrightness(prefs.isBoostBrightness() ? 0.85f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
@@ -216,9 +220,10 @@ public final class LoyaltyCardsActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         int screenMin = Math.min(getScreenW(), getScreenH());
-        int padH = Math.max(dp(16), (int) (screenMin * (sortMode ? 0.075f : 0.10f)));
-        int padV = Math.max(dp(42), (int) (screenMin * 0.18f));
-        root.setPadding(padH, padV, padH, padV);
+        int padH = Math.max(dp(18), (int) (screenMin * (sortMode ? 0.095f : 0.10f)));
+        int padTop = Math.max(dp(42), (int) (screenMin * 0.18f));
+        int padBottom = Math.max(dp(48), (int) (screenMin * (sortMode ? 0.23f : 0.19f)));
+        root.setPadding(padH, padTop, padH, padBottom);
 
         List<LoyaltyStore.Card> cards = store.list();
         if (cards.size() < 2) {
@@ -271,7 +276,7 @@ public final class LoyaltyCardsActivity extends Activity {
                     rlp.topMargin = dp(6);
                     row.setLayoutParams(rlp);
 
-                    TextView upBtn = makeArrowBtn("\u25B2", canUp);
+                    TextView upBtn = makeArrowBtn("\u25B2", canUp, screenMin);
                     upBtn.setOnClickListener(v -> {
                         if (!canUp) return;
                         vibrateShort(18);
@@ -292,6 +297,8 @@ public final class LoyaltyCardsActivity extends Activity {
                             card.darkText ? 0x33000000 : 0x44FFFFFF,
                             13,
                             dp(11));
+                    pill.setSingleLine(true);
+                    pill.setEllipsize(TextUtils.TruncateAt.END);
                     LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                     plp.leftMargin = dp(5);
@@ -314,7 +321,7 @@ public final class LoyaltyCardsActivity extends Activity {
                     });
                     row.addView(pill);
 
-                    TextView downBtn = makeArrowBtn("\u25BC", canDown);
+                    TextView downBtn = makeArrowBtn("\u25BC", canDown, screenMin);
                     downBtn.setOnClickListener(v -> {
                         if (!canDown) return;
                         vibrateShort(18);
@@ -404,14 +411,14 @@ public final class LoyaltyCardsActivity extends Activity {
         }
     }
 
-    private TextView makeArrowBtn(String symbol, boolean enabled) {
+    private TextView makeArrowBtn(String symbol, boolean enabled, int screenMin) {
         TextView btn = new TextView(this);
         btn.setText(symbol);
         btn.setTextColor(enabled ? 0xFFF0F5FA : 0x44FFFFFF);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(dp(11), screenMin * 0.042f));
         btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setGravity(Gravity.CENTER);
-        int sz = dp(34);
+        int sz = Math.max(dp(34), (int) (screenMin * 0.142f));
         btn.setLayoutParams(new LinearLayout.LayoutParams(sz, sz));
         GradientDrawable gd = new GradientDrawable();
         gd.setShape(GradientDrawable.OVAL);
@@ -464,7 +471,7 @@ public final class LoyaltyCardsActivity extends Activity {
         root.addView(badge, blp);
 
         // Vector-crisp barcode or QR bitmap (nearest-neighbor scaling, zero blur)
-        int codeW = isQr ? (int) (size * 0.52f) : (int) (size * 0.86f);
+        int codeW = isQr ? (int) (size * 0.47f) : (int) (size * 0.86f);
         int codeH = isQr ? codeW : (int) (size * 0.36f);
         try {
             activeBitmap = BarcodeEncoder.renderCardCode(card.format, card.code, codeW, codeH);
@@ -492,23 +499,29 @@ public final class LoyaltyCardsActivity extends Activity {
         float numPx = dispCode.length() > 22 ? (size * 0.036f)
                 : (dispCode.length() > 16 ? (size * 0.044f) : (size * 0.052f));
         num.setTextSize(TypedValue.COMPLEX_UNIT_PX, numPx);
+        num.setMaxWidth((int) (size * 0.72f));
         num.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams nlp = matchWrap();
-        nlp.topMargin = (int) (size * 0.022f);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = (int) (size * 0.020f);
         root.addView(num, nlp);
 
         TextView tapHint = new TextView(this);
-        tapHint.setText("Нажмите — к оплате NFC");
+        tapHint.setText("Тап — к оплате NFC");
         tapHint.setTextColor(0xFF3E4756);
         tapHint.setTypeface(Typeface.DEFAULT_BOLD);
-        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.043f);
+        tapHint.setSingleLine(true);
+        tapHint.setEllipsize(TextUtils.TruncateAt.END);
+        tapHint.setMaxWidth((int) (size * 0.64f));
+        tapHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.038f);
         tapHint.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams tlp = matchWrap();
-        tlp.topMargin = (int) (size * 0.016f);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = (int) (size * 0.014f);
         root.addView(tapHint, tlp);
 
         final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
-        // Tap -> straight back to NFC payment screen; swipe down/right -> back to cards list
+        // Tap -> straight back to NFC payment screen; swipe down -> cards list; swipe right handled in dispatchTouchEvent
         root.setOnTouchListener((v, ev) -> {
             int act = ev.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) {
@@ -522,7 +535,7 @@ public final class LoyaltyCardsActivity extends Activity {
             if (act == MotionEvent.ACTION_UP) {
                 float dx = ev.getX() - downX;
                 float dy = ev.getY() - downY;
-                if (dx > size * 0.22f || dy > size * 0.22f) {
+                if (dy > size * 0.22f && Math.abs(dx) < size * 0.24f) {
                     vibrateShort(20);
                     showListScreen();
                     return true;

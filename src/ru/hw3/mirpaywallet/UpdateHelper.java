@@ -267,7 +267,7 @@ public final class UpdateHelper {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", "MirWalletHW3/3.0.0 (Android 10)");
+            c.setRequestProperty("User-Agent", "MirWalletHW3/3.0.1 (Android 10)");
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();
@@ -481,8 +481,16 @@ public final class UpdateHelper {
                 }
             }
             if (eocd < 0) throw new SecurityException("Не найден ZIP EOCD в APK");
+            if (eocd >= 20 && tail[eocd - 20] == 0x50 && tail[eocd - 19] == 0x4b
+                    && tail[eocd - 18] == 0x06 && tail[eocd - 17] == 0x07) {
+                throw new SecurityException("ZIP64 APK не поддерживается");
+            }
+            long cdSize = ByteBuffer.wrap(tail, eocd + 12, 4).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xffffffffL;
             long cdOffset = ByteBuffer.wrap(tail, eocd + 16, 4).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xffffffffL;
-            if (cdOffset < 32 || cdOffset > size) throw new SecurityException("Некорректный APK Central Directory");
+            long eocdFileOffset = (size - tailLen) + eocd;
+            if (cdOffset < 32 || cdOffset > size || cdOffset + cdSize != eocdFileOffset) {
+                throw new SecurityException("Некорректный APK Central Directory");
+            }
 
             byte[] footer = new byte[24];
             raf.seek(cdOffset - 24);
@@ -541,34 +549,54 @@ public final class UpdateHelper {
                 int signerEnd = sp + signerLen;
 
                 // 1) signed_data
-                int sdLen = bb.getInt(sp);
-                int sdp = sp + 4;
-                int sdEnd = sdp + sdLen;
-                if (sdLen < 12 || sdEnd > signerEnd) throw new SecurityException("Некорректный signed_data в APK");
+                long sdLenL = bb.getInt(sp) & 0xffffffffL;
+                long sdpL = sp + 4L;
+                long sdEndL = sdpL + sdLenL;
+                if (sdLenL < 12 || sdEndL > signerEnd) throw new SecurityException("Некорректный signed_data в APK");
+                int sdp = (int) sdpL;
+                int sdEnd = (int) sdEndL;
 
                 // 2) v3 has uint32 minSDK + uint32 maxSDK before signatures; then signatures -> public_key
-                int sigPos = (id == 0xf05368c0) ? (sdEnd + 8) : sdEnd;
-                if (sigPos + 4 > signerEnd) throw new SecurityException("Отсутствует блок signatures в APK");
-                int sigsLen = bb.getInt(sigPos);
-                int pkPos = sigPos + 4 + sigsLen;
-                if (sigsLen < 0 || pkPos + 4 > signerEnd) throw new SecurityException("Отсутствует public_key в APK");
-                int pkLen = bb.getInt(pkPos);
-                pkPos += 4;
-                if (pkLen <= 0 || pkPos + pkLen > signerEnd) throw new SecurityException("Некорректный public_key в APK");
-                byte[] signerPubKey = new byte[pkLen];
-                System.arraycopy(block, pkPos, signerPubKey, 0, pkLen);
+                long sigPosL = sdEndL;
+                long sMin = 0, sMax = 0;
+                if (id == 0xf05368c0) {
+                    if (sigPosL + 8L > signerEnd) throw new SecurityException("Усечённый v3 signer в APK");
+                    sMin = bb.getInt((int) sigPosL) & 0xffffffffL;
+                    sMax = bb.getInt((int) (sigPosL + 4L)) & 0xffffffffL;
+                    if (sMin > sMax) throw new SecurityException("Некорректный диапазон SDK в подписи APK v3");
+                    sigPosL += 8L;
+                }
+                if (sigPosL + 4L > signerEnd) throw new SecurityException("Отсутствует блок signatures в APK");
+                long sigsLenL = bb.getInt((int) sigPosL) & 0xffffffffL;
+                long pkPosL = sigPosL + 4L + sigsLenL;
+                if (pkPosL + 4L > signerEnd) throw new SecurityException("Отсутствует public_key в APK");
+                long pkLenL = bb.getInt((int) pkPosL) & 0xffffffffL;
+                pkPosL += 4L;
+                if (pkLenL <= 0 || pkPosL + pkLenL > signerEnd) throw new SecurityException("Некорректный public_key в APK");
+                byte[] signerPubKey = new byte[(int) pkLenL];
+                System.arraycopy(block, (int) pkPosL, signerPubKey, 0, (int) pkLenL);
 
                 // Extract ONLY cert[0] (Android binds package identity exclusively to certificates[0])
-                int digestsLen = bb.getInt(sdp);
-                int cp = sdp + 4 + digestsLen;
-                if (digestsLen < 0 || cp + 4 > sdEnd) throw new SecurityException("Некорректный блок digests в APK");
-                int certsLen = bb.getInt(cp);
-                cp += 4;
-                int cEnd = cp + certsLen;
-                if (certsLen <= 4 || cEnd > sdEnd) throw new SecurityException("Отсутствуют сертификаты в APK");
-                int cert0Len = bb.getInt(cp);
-                cp += 4;
-                if (cert0Len <= 0 || cp + cert0Len > cEnd) throw new SecurityException("Некорректный cert[0] в APK");
+                long digestsLenL = bb.getInt(sdp) & 0xffffffffL;
+                long cpL = sdpL + 4L + digestsLenL;
+                if (cpL + 4L > sdEndL) throw new SecurityException("Некорректный блок digests в APK");
+                long certsLenL = bb.getInt((int) cpL) & 0xffffffffL;
+                cpL += 4L;
+                long cEndL = cpL + certsLenL;
+                if (certsLenL <= 4 || cEndL > sdEndL) throw new SecurityException("Отсутствуют сертификаты в APK");
+                if (id == 0xf05368c0) {
+                    if (cEndL + 8L > sdEndL) throw new SecurityException("Усечённый signed_data v3 в APK");
+                    long sdMin = bb.getInt((int) cEndL) & 0xffffffffL;
+                    long sdMax = bb.getInt((int) (cEndL + 4L)) & 0xffffffffL;
+                    if (sdMin != sMin || sdMax != sMax) {
+                        throw new SecurityException("Несовпадение minSDK/maxSDK в подписи APK v3");
+                    }
+                }
+                long cert0LenL = bb.getInt((int) cpL) & 0xffffffffL;
+                cpL += 4L;
+                if (cert0LenL <= 0 || cpL + cert0LenL > cEndL) throw new SecurityException("Некорректный cert[0] в APK");
+                int cp = (int) cpL;
+                int cert0Len = (int) cert0LenL;
 
                 md.reset();
                 md.update(block, cp, cert0Len);
@@ -986,7 +1014,7 @@ public final class UpdateHelper {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(25000);
-            conn.setRequestProperty("User-Agent", "MirWalletHW3/3.0.0 (Android 10)");
+            conn.setRequestProperty("User-Agent", "MirWalletHW3/3.0.1 (Android 10)");
             if (rangeHeader != null) {
                 conn.setRequestProperty("Range", rangeHeader);
             }

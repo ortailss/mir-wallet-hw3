@@ -79,6 +79,10 @@ public final class MainActivity extends Activity implements WalletView.Listener 
         if (pulseAnimator != null && pulseAnimator.isRunning()) {
             pulseAnimator.cancel();
         }
+        if (introAnimator != null && introAnimator.isRunning()) {
+            introAnimator.cancel();
+            walletView.setIntroProgress(1f);
+        }
     }
 
     @Override

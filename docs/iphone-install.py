@@ -310,7 +310,7 @@ _NO_REDIR_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 def secure_open(url: str, timeout: int = 60):
     if not is_allowed_url(url):
         raise ValueError(f"Запрещённый URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller/3.0.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MirPayInstaller/3.0.1"})
     return _OPENER.open(req, timeout=timeout)
 
 
@@ -733,7 +733,7 @@ class ADB:
 def latest_wallet_apk():
     # Primary: github.com/releases/latest Location header (avoids 60 req/hr API rate limit)
     try:
-        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller-iOS/2.3.0"})
+        req = urllib.request.Request(GITHUB_LATEST_PAGE, headers={"User-Agent": "MirPayInstaller/3.0.1"})
         try:
             _NO_REDIR_OPENER.open(req, timeout=12)
         except urllib.error.HTTPError as e:
@@ -902,7 +902,7 @@ def auto_discover_adb():
 
 
 def main():
-    print("=== M-Кошелёк Installer (v3.0.0) ===")
+    print("=== M-Кошелёк Installer (v3.0.1) ===")
     print("1) Huawei Watch 3 / 4 (HarmonyOS + M-Кошелёк)")
     print("2) Wear OS 2 / 3 (M-Кошелёк + Mir Pay для часов, IP:5555)")
     while True:

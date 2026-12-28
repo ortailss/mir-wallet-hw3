@@ -5,9 +5,9 @@
 set -eu
 
 REPO="ortailss/mir-wallet-hw3"
-RELEASE_TAG="v3.0.0"
+RELEASE_TAG="v3.0.1"
 PY_URL="https://github.com/$REPO/releases/download/$RELEASE_TAG/iphone-install.py"
-PY_SHA256="ac237da4c6669b2bb09eedfcb0f00df18a441b5cf2043a1ff6804a2b4cc682fd"
+PY_SHA256="e6f50f8b5d0b78fb5a6340de7d046a766a14ca4e89ea8dd65feac52735159112"
 MIRPAY_PH="https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay-latest.apk"
 MIRPAY_WR="https://usi3nwfnm7.a.trbcdn.net/.store/ru.nspk.mirpay.watch-latest.apk"
 PT_DARWIN_URL="https://dl.google.com/android/repository/platform-tools_r37.0.4-darwin.zip"
@@ -416,8 +416,10 @@ while [ -z "$TARGET" ]; do
 done
 
 latest_wallet_url() {
-  TAG="$(safe_curl -sSI "https://github.com/$REPO/releases/latest" 2>/dev/null | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r\n' | sed -n 's|.*/releases/tag/\([A-Za-z0-9._-]*\)$|\1|p')"
-  TAG="${TAG:-$RELEASE_TAG}"
+  TAG="$(curl --proto '=https' --tlsv1.2 --connect-timeout 20 --max-time 30 --max-redirs 0 -sSI "https://github.com/$REPO/releases/latest" 2>/dev/null | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r\n' | sed -n 's|.*/releases/tag/\([A-Za-z0-9._-]*\)$|\1|p')"
+  case "$TAG" in
+    ""|"."|".."|*".."*) TAG="$RELEASE_TAG" ;;
+  esac
   echo "https://github.com/$REPO/releases/download/$TAG/MirWalletHW3.apk"
 }
 
