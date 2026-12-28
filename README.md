@@ -76,9 +76,10 @@ docs/                # Сайт GitHub Pages и 1-строчные устано�
 
 ---
 
-## Другой наш проект для часов
+## Другие наши проекты для часов
 
-🎵 **[W-Music](https://ortailss.github.io/w-music/)** ([GitHub](https://github.com/ortailss/w-music)) — автономный офлайн-плеер для **Huawei Watch 3/4** и **Wear OS**: Яндекс Музыка («Моя волна», плейлисты, кэш треков в память часов, вход по QR), Navidrome / Subsonic, SoundCloud и загрузка MP3 по Wi-Fi.
+- 🎵 **[W-Music](https://ortailss.github.io/w-music/)** ([GitHub](https://github.com/ortailss/w-music)) — автономный офлайн-плеер для **Huawei Watch 3/4** и **Wear OS**: Яндекс Музыка («Моя волна», плейлисты, кэш треков в память часов, вход по QR), Navidrome / Subsonic, SoundCloud и загрузка MP3 по Wi-Fi.
+- 📷 **[A-Camera](https://ortailss.github.io/a-camera/)** ([GitHub](https://github.com/ortailss/a-camera)) — управление родной «Камерой» iPhone с **Huawei Watch 3 / 4** (HarmonyOS 2–4): живой видоискатель AirPlay дома и на улице через Режим модема, Bluetooth-спуск фото/видео/Burst, таймер и плавающая кнопка поверх любых экранов (включая тренировку) с 0 приложений на iPhone.
 
 ---
 
