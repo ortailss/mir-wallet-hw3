@@ -179,9 +179,9 @@
   .watch-ring-fill{
     position:absolute;inset:4px;border-radius:50%;pointer-events:none;z-index:8;
     border:5px solid transparent;
-    border-top-color:var(--w-accent,#6ce5a3);
-    border-right-color:var(--w-accent,#6ce5a3);
-    border-bottom-color:var(--w-accent,#6ce5a3);
+    border-top-color:var(--w-accent,#8ab4f8);
+    border-right-color:var(--w-accent,#8ab4f8);
+    border-bottom-color:var(--w-accent,#8ab4f8);
     transform:rotate(-20deg);transition:border-color .25s;
   }
   /* v3.0 Wallet Fan Main Screen */
@@ -218,17 +218,17 @@
   .wf-main{
     position:absolute;left:-2px;right:-2px;top:106px;bottom:-4px;z-index:4;
     border-radius:28px 28px 0 0;
-    background:var(--w-bg,linear-gradient(135deg,#f8d4e8 0%,#fff6e0 50%,#c9d8ff 100%));
-    border-top:1px solid var(--w-border,rgba(0,0,0,.14));
+    background:var(--w-bg,linear-gradient(135deg,#363f4d,#141922));
+    border-top:1px solid var(--w-border,rgba(255,255,255,.24));
     box-shadow:0 -6px 18px rgba(0,0,0,.6);
     padding:16px 24px 0;transition:background .25s;
   }
   .wf-main-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .wf-bank{font-weight:900;font-size:20px;line-height:1.05;letter-spacing:-.02em;color:var(--w-fg,#141518);text-align:left}
-  .wf-sub{font-size:10.5px;font-weight:600;color:var(--w-sub,rgba(20,21,24,.72));text-align:left;margin-top:3px}
+  .wf-bank{font-weight:900;font-size:20px;line-height:1.05;letter-spacing:-.02em;color:var(--w-fg,#ffffff);text-align:left}
+  .wf-sub{font-size:10.5px;font-weight:600;color:var(--w-sub,rgba(255,255,255,.78));text-align:left;margin-top:3px}
   .wf-badge{
     width:38px;height:38px;border-radius:11px;flex-shrink:0;
-    background:var(--w-badge-bg,#121418);color:var(--w-badge-fg,#f8d4e8);
+    background:var(--w-badge-bg,rgba(255,255,255,.20));color:var(--w-badge-fg,#ffffff);
     display:grid;place-items:center;font-size:18px;font-weight:900;
   }
   .wf-dock{
@@ -242,7 +242,7 @@
     transition:border-color .15s,background .15s;
   }
   .wf-pill:hover{border-color:var(--accent)}
-  .wf-pill.mir{color:var(--w-accent,#6ce5a3);cursor:default}
+  .wf-pill.mir{color:var(--w-accent,#8ab4f8);cursor:default}
   .wf-pill.mir:hover{border-color:rgba(255,255,255,.2)}
   .watch-screen.loyalty-list{background:#000;justify-content:flex-start;gap:5px;padding:20px 20px 14px}
   .w-ll-title{font-size:13px;font-weight:800;color:#fff;line-height:1.1;margin-top:2px}
@@ -451,10 +451,10 @@
             <div class="wf-main">
               <div class="wf-main-row">
                 <div>
-                  <div class="wf-bank" id="wBank">ЯНДЕКС</div>
-                  <div class="wf-sub" id="wSub">Карта Пэй · МИР</div>
+                  <div class="wf-bank" id="wBank">МИР</div>
+                  <div class="wf-sub" id="wSub">Бесконтактная · МИР</div>
                 </div>
-                <div class="wf-badge" id="wBadge">Я</div>
+                <div class="wf-badge" id="wBadge">М</div>
               </div>
             </div>
             <div class="wf-dock">
@@ -517,13 +517,13 @@
       </div>
 
       <div class="swatches" id="cardSwatches" aria-label="Примерка дизайна карты">
-        <button class="sw" onclick="setCard(0,this)">МИР</button>
+        <button class="sw active" onclick="setCard(0,this)">МИР</button>
         <button class="sw" onclick="setCard(1,this)">Сбер</button>
         <button class="sw" onclick="setCard(2,this)">Т-Банк</button>
         <button class="sw" onclick="setCard(3,this)">ВТБ</button>
         <button class="sw" onclick="setCard(4,this)">Альфа</button>
         <button class="sw" onclick="setCard(5,this)">Ozon</button>
-        <button class="sw active" onclick="setCard(6,this)">Яндекс</button>
+        <button class="sw" onclick="setCard(6,this)">Яндекс</button>
         <button class="sw" onclick="setCard(7,this)">Altyn</button>
       </div>
 
@@ -1127,7 +1127,7 @@ const LOYALTY_DEMO = [
   {name:'Магнит', color:'#c4001d', num:'7005 1842 9304 5120'}
 ];
 let curLoyaltyTab = 'list';
-let curCardIdx = 6;
+let curCardIdx = 0;
 
 function setWatchPreview(mode) {
   const isPay = mode === 'pay';
